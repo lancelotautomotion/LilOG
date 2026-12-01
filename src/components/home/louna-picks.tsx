@@ -172,12 +172,16 @@ function PickCard({ product, idx }: { product: Product; idx: number }) {
 /* Positions figées (pas de Math.random : le rendu serveur et le client
    doivent produire le même HTML). [left %, taille px, durée s, retard s] ;
    le retard négatif fait démarrer chaque flocon déjà en pleine chute. */
-const FLAKES: [number, number, number, number][] = [
-  [3, 14, 14, -2], [9, 10, 18, -11], [15, 18, 16, -6], [22, 11, 20, -15],
-  [28, 15, 15, -9], [34, 9, 19, -3], [40, 17, 17, -13], [47, 12, 14, -7],
-  [53, 20, 18, -1], [59, 10, 21, -16], [65, 14, 15, -10], [71, 18, 19, -5],
-  [77, 11, 16, -12], [83, 16, 20, -8], [89, 9, 17, -14], [95, 15, 15, -4],
-];
+const FLAKE_COUNT = 64;
+const FLAKES: [number, number, number, number][] = Array.from({ length: FLAKE_COUNT }, (_, i) => {
+  /* Suite déterministe (nombre d'or) : répartition régulière mais sans motif visible. */
+  const r = (k: number) => ((i + 1) * k * 0.6180339887) % 1;
+  const left = Math.round(r(1) * 1000) / 10; // 0–100 %
+  const size = 18 + Math.round(r(7) * 26); // 18–44 px
+  const dur = 10 + Math.round(r(13) * 10); // 10–20 s
+  const delay = -Math.round(r(29) * 200) / 10; // 0 à -20 s
+  return [left, size, dur, delay];
+});
 
 /** Neige qui tombe en boucle derrière les cartes (fond du bloc). */
 function Snowfall() {
