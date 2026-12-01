@@ -285,8 +285,13 @@ function weeklySample<T>(pool: T[], count: number, now = new Date()): T[] {
  * pièces qui n'ont pas été choisies.
  */
 export async function getLounaPicks(): Promise<Product[]> {
+  return getAvailableByTag(LOUNA_PICK_TAG);
+}
+
+/** Pièces taguées `tag` et encore achetables, mélangées une fois par semaine. */
+async function getAvailableByTag(tag: string): Promise<Product[]> {
   const data = await shopifyFetch<FeaturedProductsResponse>(TAGGED_PRODUCTS_QUERY, {
-    query: `tag:'${LOUNA_PICK_TAG}' AND available_for_sale:true`,
+    query: `tag:'${tag}' AND available_for_sale:true`,
     first: 250,
   });
   const available = data.products.edges
@@ -294,6 +299,18 @@ export async function getLounaPicks(): Promise<Product[]> {
     .filter((p) => p.tag !== "SOLD" && p.variantId);
 
   return weeklySample(available, available.length);
+}
+
+/** Le tag Shopify qui place une pièce dans la sélection de Noël. */
+const CHRISTMAS_TAG = "noel";
+
+/**
+ * La sélection de Noël de l'accueil (CHRISTMAS_PICKS.EXE) : mêmes règles que
+ * les coups de cœur, mais sur le tag `noel`. Rien de taggué (ou tout vendu) :
+ * la section disparaît d'elle-même.
+ */
+export async function getChristmasPicks(): Promise<Product[]> {
+  return getAvailableByTag(CHRISTMAS_TAG);
 }
 
 /* Le Storefront API plafonne `first` à 250 : au-delà, il faut pager. Le

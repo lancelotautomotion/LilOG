@@ -177,7 +177,24 @@ function ScrollKey({ dir, onClick }: { dir: -1 | 1; onClick: () => void }) {
   );
 }
 
-export function LounaPicks({ products }: { products: Product[] }) {
+type PicksProps = {
+  products: Product[];
+  /** Réglages d'affichage : par défaut, les coups de cœur de Louna. */
+  sectionId?: string;
+  windowTitle?: string;
+  icon?: string;
+  heading?: string;
+  listLabel?: string;
+};
+
+export function LounaPicks({
+  products,
+  sectionId = "highlights",
+  windowTitle = "Louna_picks.exe",
+  icon = "💘",
+  heading = "Les coups de cœur",
+  listLabel = "Pièces choisies par Louna",
+}: PicksProps) {
   const track = useRef<HTMLUListElement>(null);
 
   if (products.length === 0) return null;
@@ -194,13 +211,13 @@ export function LounaPicks({ products }: { products: Product[] }) {
     /* Padding bas seul, comme tous les modules de l'accueil : le retrait
        d'après le hero est porté par le conteneur des modules dans
        `home-shell`, ce bloc ne rendant rien sans coup de cœur. */
-    <section id="highlights" className="px-4 pb-[clamp(24px,min(8vw,5svh),96px)] sm:px-6">
+    <section id={sectionId} className="px-4 pb-[clamp(24px,min(8vw,5svh),96px)] sm:px-6">
       <div className="mx-auto w-full max-w-[1296px]">
         <style>{PICKS_CSS}</style>
 
         <WindowFrame
-          title="Louna_picks.exe"
-          icon="💘"
+          title={windowTitle}
+          icon={icon}
           bodyClassName="py-[clamp(18px,3vw,32px)]"
           bodyStyle={{
             /* Le gris plastique des pastilles du header (CONNEXION, panier…),
@@ -214,14 +231,14 @@ export function LounaPicks({ products }: { products: Product[] }) {
               className={`${MONO} min-w-0 flex-1 text-center text-[clamp(1rem,2.6vw,1.5rem)] font-extrabold tracking-[0.12em] uppercase`}
               style={{ color: PINK }}
             >
-              <span aria-hidden>♡ </span>Les coups de cœur<span aria-hidden> ♡</span>
+              <span aria-hidden>♡ </span>{heading}<span aria-hidden> ♡</span>
             </h2>
             <ScrollKey dir={1} onClick={() => scroll(1)} />
           </div>
 
           <ul
             ref={track}
-            aria-label="Pièces choisies par Louna"
+            aria-label={listLabel}
             className="lhp-track mt-[clamp(14px,2.4vw,24px)] flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto scroll-smooth px-4 pt-1 pb-5 sm:scroll-px-6 sm:px-6"
           >
             {products.map((p, i) => (

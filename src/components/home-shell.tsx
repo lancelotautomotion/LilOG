@@ -9,6 +9,7 @@
      00  FREE_SHIPPING.EXE  la bande défilante de la livraison offerte
      01  CAMCORDER_OS       hero plein écran, viseur de caméscope
      02  LOUNA_PICKS.EXE    rangée défilante des coups de cœur de Louna
+         (+ CHRISTMAS_PICKS.EXE, même rangée sur le tag Shopify `noel`)
      03  CATEGORIES.EXE     trois rayons en mini-fenêtres (ordinateur seul)
      04  ARCADE_SLOT        la borne qui lance la Dressing Machine
      05  FILE_EXPLORER.SYS  les rayons en dossiers, pas en grille
@@ -87,7 +88,7 @@ const SHELL_CSS = `
 @media (prefers-reduced-motion: reduce){ .lhs-sticker>*{animation:none;will-change:auto} }
 `;
 
-export function HomeShell({ highlights = [] }: { highlights?: Product[] }) {
+export function HomeShell({ highlights = [], christmas = [] }: { highlights?: Product[]; christmas?: Product[] }) {
   const [menu, setMenu] = useState(false);
 
   return (
@@ -180,6 +181,14 @@ export function HomeShell({ highlights = [] }: { highlights?: Product[] }) {
             qui doit céder, pas seulement la largeur. */}
         <div className="relative pt-[clamp(24px,min(8vw,5svh),96px)]">
           <LounaPicks products={highlights} />
+          <LounaPicks
+            products={christmas}
+            sectionId="christmas"
+            windowTitle="Christmas_picks.exe"
+            icon="🎄"
+            heading="La sélection de Noël"
+            listLabel="Sélection de Noël"
+          />
           <CategoryWindows />
           <ArcadeSlot />
           <FileExplorer />
