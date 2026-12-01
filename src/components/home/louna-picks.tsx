@@ -172,7 +172,7 @@ function PickCard({ product, idx }: { product: Product; idx: number }) {
 /* Positions figées (pas de Math.random : le rendu serveur et le client
    doivent produire le même HTML). [left %, taille px, durée s, retard s] ;
    le retard négatif fait démarrer chaque flocon déjà en pleine chute. */
-const FLAKE_COUNT = 64;
+const FLAKE_COUNT = 110;
 const FLAKES: [number, number, number, number][] = Array.from({ length: FLAKE_COUNT }, (_, i) => {
   /* Suite déterministe (nombre d'or) : répartition régulière mais sans motif visible. */
   const r = (k: number) => ((i + 1) * k * 0.6180339887) % 1;
