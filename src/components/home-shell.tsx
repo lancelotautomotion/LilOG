@@ -188,6 +188,7 @@ export function HomeShell({ highlights = [], christmas = [] }: { highlights?: Pr
             icon="🎄"
             heading="La sélection de Noël"
             listLabel="Sélection de Noël"
+            snow
           />
           <CategoryWindows />
           <ArcadeSlot />

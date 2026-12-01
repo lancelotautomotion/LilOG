@@ -60,7 +60,16 @@ const PICKS_CSS = `
   box-shadow:0 4px 0 #0d4f21, 0 8px 14px rgba(6,40,20,.28), inset 0 2px 0 rgba(255,255,255,.9), inset 0 -4px 10px rgba(0,70,35,.42);
 }
 
+/* Flocons de CHRISTMAS_PICKS.EXE : uniquement des transform dans les
+   images-clés (aucun var()), pour rester sur le compositeur. La chute
+   (lhp-fall) et le balancement (lhp-sway) vivent sur deux éléments. */
+.lhp-flake{ position:absolute; top:-32px; will-change:transform; animation:lhp-fall linear infinite; }
+.lhp-flake > span{ display:block; animation:lhp-sway ease-in-out infinite alternate; }
+@keyframes lhp-fall{ from{ transform:translateY(0) } to{ transform:translateY(1100px) } }
+@keyframes lhp-sway{ from{ transform:translateX(-14px) rotate(-20deg) } to{ transform:translateX(14px) rotate(20deg) } }
+
 @media (prefers-reduced-motion: reduce){
+  .lhp-flake{ display:none }
   .lhp-card,.lhp-card .lhp-img,.lhp-cta{ transition:none !important }
   .lhp-card:hover{ transform:none }
   .lhp-card:hover .lhp-img{ transform:none }
@@ -160,6 +169,39 @@ function PickCard({ product, idx }: { product: Product; idx: number }) {
   );
 }
 
+/* Positions figées (pas de Math.random : le rendu serveur et le client
+   doivent produire le même HTML). [left %, taille px, durée s, retard s] ;
+   le retard négatif fait démarrer chaque flocon déjà en pleine chute. */
+const FLAKES: [number, number, number, number][] = [
+  [3, 14, 14, -2], [9, 10, 18, -11], [15, 18, 16, -6], [22, 11, 20, -15],
+  [28, 15, 15, -9], [34, 9, 19, -3], [40, 17, 17, -13], [47, 12, 14, -7],
+  [53, 20, 18, -1], [59, 10, 21, -16], [65, 14, 15, -10], [71, 18, 19, -5],
+  [77, 11, 16, -12], [83, 16, 20, -8], [89, 9, 17, -14], [95, 15, 15, -4],
+];
+
+/** Neige qui tombe en boucle derrière les cartes (fond du bloc). */
+function Snowfall() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+      {FLAKES.map(([left, size, dur, delay], i) => (
+        <span key={i} className="lhp-flake" style={{ left: `${left}%`, animationDuration: `${dur}s`, animationDelay: `${delay}s` }}>
+          <span
+            style={{
+              fontSize: size,
+              lineHeight: 1,
+              color: "#fff",
+              textShadow: "0 0 2px #9d86e0, 0 0 6px rgba(157,134,224,.7)",
+              animationDuration: `${2.5 + (i % 4) * 0.7}s`,
+            }}
+          >
+            ❄
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function ScrollKey({ dir, onClick }: { dir: -1 | 1; onClick: () => void }) {
   const label = dir < 0 ? "Pièces précédentes" : "Pièces suivantes";
   return (
@@ -185,6 +227,8 @@ type PicksProps = {
   icon?: string;
   heading?: string;
   listLabel?: string;
+  /** Flocons qui tombent en boucle derrière les cartes. */
+  snow?: boolean;
 };
 
 export function LounaPicks({
@@ -194,6 +238,7 @@ export function LounaPicks({
   icon = "💘",
   heading = "Les coups de cœur",
   listLabel = "Pièces choisies par Louna",
+  snow = false,
 }: PicksProps) {
   const track = useRef<HTMLUListElement>(null);
 
@@ -218,13 +263,16 @@ export function LounaPicks({
         <WindowFrame
           title={windowTitle}
           icon={icon}
-          bodyClassName="py-[clamp(18px,3vw,32px)]"
+          bodyClassName="relative isolate py-[clamp(18px,3vw,32px)]"
           bodyStyle={{
             /* Le gris plastique des pastilles du header (CONNEXION, panier…),
                pour détacher le bloc du fond quadrillé du bureau. */
             background: "var(--nav-plastic, linear-gradient(180deg, #f6f5fb 0%, #e7e5f1 48%, #d3d0e1 100%))",
           }}
         >
+          {snow && <Snowfall />}
+          {/* Contenu au-dessus de la neige. */}
+          <div className="relative z-[1]">
           <div className="flex items-center justify-center gap-3 px-4">
             <ScrollKey dir={-1} onClick={() => scroll(-1)} />
             <h2
@@ -253,6 +301,7 @@ export function LounaPicks({
             >
               [ ▶ Voir tous nos trésors ]
             </Link>
+          </div>
           </div>
         </WindowFrame>
       </div>
