@@ -9,6 +9,7 @@ import {
   updateCartLineAction,
 } from "@/lib/actions/cart-actions";
 import { useStored, writeStored } from "@/lib/stored";
+import { trackAddToCart } from "@/lib/analytics";
 import type { CartLineInput } from "@/lib/shopify/cart";
 import type { Cart } from "@/lib/shopify/types";
 
@@ -102,6 +103,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       // production (voir AddToCartResult dans cart-actions.ts).
       if (error) throw new Error(error);
       setCart(cart);
+      /* Mesuré ici, après la réponse de Shopify, plutôt qu'au clic de
+         chaque bouton : un seul point couvre tous les ajouts, et un
+         ajout refusé (pièce déjà vendue) n'est pas compté. */
+      if (cart) trackAddToCart(cart.lines, [{ variantId, quantity }], cart.currency);
     } finally {
       setPending(false);
     }
@@ -114,6 +119,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const { cart, error } = await addLinesToCartAction(lines);
       if (error) throw new Error(error);
       setCart(cart);
+      if (cart) trackAddToCart(cart.lines, lines, cart.currency);
     } finally {
       setPending(false);
     }

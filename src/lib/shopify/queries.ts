@@ -587,6 +587,7 @@ const CART_FRAGMENT = /* GraphQL */ `
                 title
                 handle
                 vendor
+                productType
                 isGiftCard
                 etat: metafield(namespace: "custom", key: "etat") {
                   value

@@ -241,6 +241,7 @@ export interface ShopifyCartLineNode {
       title: string;
       handle: string;
       vendor: string;
+      productType?: string;
       isGiftCard?: boolean;
       etat: { value: string } | null;
       sizeMeta: RichMetafield | null;
@@ -288,6 +289,8 @@ export interface CartLine {
   image: string;
   available: boolean;
   vendor: string;
+  /** Type de produit Shopify (« Robes »…), sert de catégorie à Google Analytics. */
+  productType: string;
   etat: string | null;
   size: string | null;
   /** Carte cadeau : produit numérique, sans taille ni marque, qui n'entre

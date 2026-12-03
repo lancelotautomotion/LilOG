@@ -37,6 +37,7 @@ export function mapCart(node: ShopifyCartNode): Cart {
       image: e.node.merchandise.image?.url ?? "",
       available: e.node.merchandise.availableForSale,
       vendor: e.node.merchandise.product.vendor ?? "",
+      productType: e.node.merchandise.product.productType ?? "",
       etat: e.node.merchandise.product.etat?.value ?? null,
       size: extractSizeValue(e.node.merchandise.product.sizeMeta, e.node.merchandise.product.options),
       isGiftCard: e.node.merchandise.product.isGiftCard === true,

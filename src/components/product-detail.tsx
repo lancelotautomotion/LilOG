@@ -25,6 +25,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/lib/i18n-context";
 import { useCart } from "@/lib/cart-context";
+import { trackViewItem } from "@/lib/analytics";
 import { useWishlist } from "@/hooks/use-wishlist";
 import { Nav } from "@/components/nav";
 import { Drawer } from "@/components/drawer";
@@ -448,6 +449,16 @@ export function ProductDetail({ product, related }: { product: ProductDetailType
   const [addError, setAddError] = useState<string | null>(null);
   const { has, toggle } = useWishlist();
   const liked = has(product.handle);
+
+  /* Une vue par fiche : la garde évite le double envoi du mode strict
+     de React et des re-rendus, tout en recomptant si l'on passe d'une
+     fiche à l'autre (le composant est alors réutilisé). */
+  const viewedHandle = useRef<string | null>(null);
+  useEffect(() => {
+    if (viewedHandle.current === product.handle) return;
+    viewedHandle.current = product.handle;
+    trackViewItem(product);
+  }, [product]);
 
   const hasVariants = product.variants.length > 0;
   const [variant, setVariant] = useState(() => product.variants.find((v) => v.availableForSale) ?? product.variants[0]);

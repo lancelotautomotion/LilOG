@@ -7,6 +7,7 @@ import { useLanguage } from "@/lib/i18n-context";
 import { isPromoLive, PROMO_CODE } from "@/lib/promo";
 import { useHydrated } from "@/lib/stored";
 import { useCart } from "@/lib/cart-context";
+import { trackBeginCheckout, trackViewCart } from "@/lib/analytics";
 import { Nav } from "@/components/nav";
 import { Drawer } from "@/components/drawer";
 import { Footer } from "@/components/footer";
@@ -186,6 +187,9 @@ export function CartPage() {
   const handleCheckout = (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
     e.preventDefault();
     if (!cart?.checkoutUrl) return;
+    /* Envoyé au clic : la redirection part 3 s plus tard, GA a le temps
+       d'expédier l'événement avant de quitter la page. */
+    trackBeginCheckout(cart.lines, cart.currency);
     if (heartTimer.current) clearTimeout(heartTimer.current);
     setHeartMsg(MSN_MESSAGES[Math.floor(Math.random() * MSN_MESSAGES.length)]);
     setShowHeart(true);
@@ -195,6 +199,16 @@ export function CartPage() {
   };
 
   useEffect(() => () => { if (heartTimer.current) clearTimeout(heartTimer.current); }, []);
+
+  /* Une seule vue par visite de la page, une fois le vrai panier arrivé
+     (avant, `cart` vaut null) et seulement s'il contient quelque chose :
+     retirer une pièce ensuite ne doit pas recompter une vue. */
+  const viewCartSent = useRef(false);
+  useEffect(() => {
+    if (viewCartSent.current || !loaded || !cart || cart.lines.length === 0) return;
+    viewCartSent.current = true;
+    trackViewCart(cart.lines, cart.currency);
+  }, [loaded, cart]);
 
   useEffect(() => {
     setPhrase(randomPhrase());   // nouvelle phrase à chaque changement d'article
