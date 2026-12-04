@@ -49,6 +49,17 @@ const SECTIONS: DocSection[] = [
           parcours utilisateurs.
         </P>
         <P>
+          <strong>Mesure d&apos;audience interne, sans cookie</strong> : pour connaître la fréquentation du site et le
+          parcours d&apos;achat (pages vues, ajouts au panier, passage au paiement), nous comptons les visites sans
+          déposer ni lire quoi que ce soit sur votre appareil. Ni votre adresse IP ni votre navigateur ne sont conservés :
+          un identifiant de visite anonyme, recalculé chaque jour et oublié après 30 minutes d&apos;inactivité, sert
+          seulement à ne pas compter deux fois la même visite. Seuls des totaux (par jour, par page, par provenance) sont
+          gardés, 13 mois au plus, pour notre usage exclusif. Cette mesure ne requiert pas votre consentement, mais vous
+          pouvez vous y opposer en refusant les cookies analytiques : elle cesse aussitôt. Si vous les acceptez, la
+          provenance de votre visite (par exemple « Instagram ») est aussi rattachée à votre éventuelle commande, pour
+          savoir quels canaux mènent à un achat.
+        </P>
+        <P>
           <strong>Cookies de préférences</strong> (avec consentement) : ces cookies mémorisent vos préférences (langue
           choisie, devise) pour personnaliser votre expérience.
         </P>

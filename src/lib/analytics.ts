@@ -33,6 +33,76 @@ import type { CartLine, ProductDetail } from "@/lib/shopify/types";
    événement à l'autre.
    ══════════════════════════════════════════════════════════════ */
 
+/* ══════════════════════════════════════════════════════════════
+   Mesure first-party (tableau de bord CEO, /admin)
+
+   GA ne voit que les visiteuses qui acceptent ses cookies. Le tableau
+   de bord a besoin d'un dénominateur fiable (sessions, entonnoir) : les
+   mêmes événements partent donc aussi vers /api/t, sous une forme qui
+   se passe de consentement au sens de la CNIL (mesure d'audience
+   exemptée) :
+     • aucun cookie, aucun stockage dans le navigateur ;
+     • aucune donnée personnelle conservée côté serveur (voir
+       @/lib/dashboard/traffic-store) ;
+     • statistiques réservées à l'éditeur, jamais transmises.
+   Un refus explicite de la « mesure d'audience » dans le bandeau
+   vaut opposition : plus rien ne part.
+
+   Le relevé n'est actif que si le serveur l'a annoncé (`data-fp` sur
+   <body>, posé par le layout quand Redis est configuré) : sans
+   stockage, aucune requête inutile.
+   ══════════════════════════════════════════════════════════════ */
+
+type Landing = { r?: string; us?: string; um?: string; uc?: string; k?: string };
+
+const CLICK_IDS = ["gclid", "gbraid", "wbraid", "fbclid", "ttclid", "msclkid"];
+
+/* Capturé une fois, au chargement de la page d'arrivée : les navigations
+   suivantes, côté client, gardent le référent externe d'origine
+   (document.referrer ne change pas) mais perdent les paramètres UTM. */
+function captureLanding(): Landing {
+  const out: Landing = {};
+  try {
+    if (document.referrer) out.r = new URL(document.referrer).hostname.slice(0, 100);
+    const q = new URLSearchParams(location.search);
+    const cut = (v: string | null) => (v ? v.slice(0, 100) : undefined);
+    out.us = cut(q.get("utm_source"));
+    out.um = cut(q.get("utm_medium"));
+    out.uc = cut(q.get("utm_campaign"));
+    out.k = CLICK_IDS.find((id) => q.has(id));
+  } catch {
+    /* référent illisible : visite comptée en direct */
+  }
+  return out;
+}
+
+const LANDING: Landing = typeof window === "undefined" ? {} : captureLanding();
+
+export function firstPartyEnabled(): boolean {
+  if (typeof window === "undefined") return false;
+  if (document.body?.dataset.fp !== "1") return false;
+  if (navigator.webdriver) return false;
+  if (location.pathname.startsWith("/admin")) return false;
+  return readConsent()?.analytics !== false;
+}
+
+export function sendFirstParty(event: string, extra: Record<string, unknown> = {}) {
+  if (!firstPartyEnabled()) return;
+  const payload = JSON.stringify({
+    e: event,
+    p: location.pathname,
+    ...LANDING,
+    c: readConsent()?.analytics === true ? 1 : 0,
+    ...extra,
+  });
+  try {
+    if (navigator.sendBeacon?.("/api/t", payload)) return;
+  } catch {
+    /* sendBeacon refusé (quota) : repli ci-dessous */
+  }
+  fetch("/api/t", { method: "POST", body: payload, keepalive: true }).catch(() => {});
+}
+
 export type GaItem = {
   item_id: string;
   item_name: string;
@@ -76,10 +146,14 @@ function push(name: string, params: Record<string, unknown>, waited = 0) {
   gtag("event", name, params);
 }
 
+function itemsValue(items: GaItem[]): number {
+  const value = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  return Math.round(value * 100) / 100;
+}
+
 function sendItems(name: string, items: GaItem[], currency: string) {
   if (items.length === 0) return;
-  const value = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
-  push(name, { currency, value: Math.round(value * 100) / 100, items });
+  push(name, { currency, value: itemsValue(items), items });
 }
 
 export function lineToItem(line: CartLine, quantity = line.quantity): GaItem {
@@ -95,6 +169,7 @@ export function lineToItem(line: CartLine, quantity = line.quantity): GaItem {
 }
 
 export function trackViewItem(product: ProductDetail) {
+  sendFirstParty("vi", { h: [product.handle], v: product.price });
   sendItems(
     "view_item",
     [
@@ -125,13 +200,19 @@ export function trackAddToCart(
     const line = lines.find((l) => l.variantId === variantId);
     return line ? [lineToItem(line, quantity)] : [];
   });
+  if (items.length) {
+    sendFirstParty("atc", { h: items.map((i) => i.item_id), v: itemsValue(items) });
+  }
   sendItems("add_to_cart", items, currency);
 }
 
 export function trackViewCart(lines: CartLine[], currency: string) {
+  sendFirstParty("vc", { v: itemsValue(lines.map((l) => lineToItem(l))) });
   sendItems("view_cart", lines.map((l) => lineToItem(l)), currency);
 }
 
 export function trackBeginCheckout(lines: CartLine[], currency: string) {
+  const items = lines.map((l) => lineToItem(l));
+  sendFirstParty("bc", { h: items.map((i) => i.item_id).slice(0, 20), v: itemsValue(items) });
   sendItems("begin_checkout", lines.map((l) => lineToItem(l)), currency);
 }

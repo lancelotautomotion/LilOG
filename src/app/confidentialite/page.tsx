@@ -71,6 +71,7 @@ const SECTIONS: DocSection[] = [
             "Gestion du service client et des retours (base légale : exécution du contrat)",
             "Envoi de la newsletter avec votre consentement (base légale : consentement)",
             "Amélioration du site et analyse d'audience avec votre consentement (base légale : consentement)",
+            "Mesure d'audience interne sans cookie, en statistiques agrégées (base légale : intérêt légitime ; opposition possible en refusant les cookies analytiques)",
             "Respect des obligations légales comptables et fiscales (base légale : obligation légale)",
           ]}
         />
@@ -112,6 +113,7 @@ const SECTIONS: DocSection[] = [
           items={[
             { label: "Shopify Inc.", text: ": plateforme e-commerce et paiement" },
             { label: "Resend", text: ": envoi des e-mails et gestion de la liste d'inscription (formulaire de contact, Star Club)" },
+            { label: "Upstash", text: ": stockage des statistiques de fréquentation agrégées (mesure d'audience interne)" },
             { label: "Colissimo / Mondial Relay", text: ": transporteurs pour la livraison" },
             { label: "Klarna / Alma", text: ": paiement fractionné (si utilisé)" },
             {

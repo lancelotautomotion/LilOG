@@ -72,7 +72,7 @@ async function accessToken(): Promise<string> {
   return cached.token;
 }
 
-async function adminFetch<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+export async function adminFetch<T>(query: string, variables: Record<string, unknown>): Promise<T> {
   if (!adminConfigured()) throw new Error("Shopify Admin API non configurée");
   const token = await accessToken();
 

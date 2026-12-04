@@ -56,6 +56,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
            vérification. Sans ce contrôle, un compte Google dont l'adresse
            n'est pas confirmée pourrait revendiquer l'email d'une cliente
            existante — et le compte miroir est justement retrouvé par email. */
+        /* Retenu pour la garde d'accès admin (@/lib/auth/admin-policy) :
+           seule une adresse que Google atteste peut ouvrir /admin. */
+        token.emailVerified = g?.email_verified === true;
+
         if (g?.email_verified === false) {
           token.shopifyToken = null;
           return token;

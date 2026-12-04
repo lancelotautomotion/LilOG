@@ -11,6 +11,8 @@ import { BlackFridayPopup } from "@/components/black-friday-popup";
 import { WelcomePopup } from "@/components/welcome-popup";
 import { MetaPixel } from "@/components/meta-pixel";
 import { ConsentGatedAnalytics } from "@/components/analytics";
+import { FirstPartyTracker } from "@/components/first-party-tracker";
+import { storeConfigured } from "@/lib/dashboard/redis";
 import "./globals.css";
 
 const serif = IBM_Plex_Mono({
@@ -80,6 +82,13 @@ export const metadata: Metadata = {
 
 const gaId = process.env.NEXT_PUBLIC_GA_ID;
 
+/* Mesure first-party du tableau de bord CEO : le traceur n'est injecté que
+   si le stockage (Upstash Redis) est configuré dans Vercel. `data-fp` le
+   dit aussi aux événements e-commerce de @/lib/analytics, qui ne partent
+   pas sans lui. Lu au build, comme NEXT_PUBLIC_GA_ID : ajouter Redis
+   demande un redéploiement. */
+const firstParty = storeConfigured();
+
 /*
  * Consent Mode v2, posé avant tout le reste.
  *
@@ -133,7 +142,7 @@ try{
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="fr" className={`${serif.variable} ${lcd.variable} ${gothic.variable}`}>
-      <body className="grain">
+      <body className="grain" data-fp={firstParty ? "1" : undefined}>
         {gaId && (
           <Script id="consent-default" strategy="beforeInteractive">
             {CONSENT_BOOTSTRAP}
@@ -149,6 +158,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <CookieConsent />
         <MetaPixel />
         {gaId && <ConsentGatedAnalytics gaId={gaId} />}
+        {firstParty && <FirstPartyTracker />}
       </body>
     </html>
   );

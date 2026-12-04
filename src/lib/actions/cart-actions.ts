@@ -1,9 +1,12 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { after } from "next/server";
+import { recordError } from "@/lib/dashboard/traffic-store";
 import { auth } from "@/auth";
 import { getShopifyToken } from "@/lib/shopify/session-token";
 import {
+  CART_COOKIE,
   addCartLines,
   cartBuyerIdentityUpdate,
   createCartWithLines,
@@ -14,8 +17,6 @@ import {
 } from "@/lib/shopify/cart";
 import type { CartLineInput } from "@/lib/shopify/cart";
 import type { Cart } from "@/lib/shopify/types";
-
-const CART_COOKIE = "lilog_cart_id";
 
 /* ── Validation des lignes entrantes ───────────────────────────────────────
  *
@@ -181,6 +182,9 @@ export async function addLinesToCartAction(rawLines: CartLineInput[]): Promise<A
   } catch (err) {
     const message = err instanceof Error ? err.message : "Échec de l'ajout au panier.";
     console.error("[cart] échec de l'ajout au panier:", message);
+    /* Journal du tableau de bord (Santé technique), écrit après la réponse :
+       la cliente n'attend pas Redis pour voir son message d'erreur. */
+    after(() => recordError("cart", message));
     return { cart: null, error: message };
   }
 }

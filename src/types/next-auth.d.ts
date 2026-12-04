@@ -48,6 +48,8 @@ declare module "next-auth/jwt" {
     shopifyToken?: string | null;
     shopifyLinkStatus?: ShopifyLinkStatus | null;
     authProvider?: string | null;
+    /** Adresse attestée par Google à la connexion. Conditionne l'accès admin. */
+    emailVerified?: boolean;
   }
 }
 

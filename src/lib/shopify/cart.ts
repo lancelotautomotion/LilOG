@@ -1,4 +1,7 @@
 import { shopifyFetch } from "./client";
+
+/** Cookie httpOnly qui porte l'identifiant du panier (voir cart-actions). */
+export const CART_COOKIE = "lilog_cart_id";
 import { extractSizeValue } from "./products";
 import {
   CART_BUYER_IDENTITY_UPDATE_MUTATION,
@@ -153,4 +156,33 @@ export async function removeCartLine(cartId: string, lineId: string): Promise<Ca
   const { cart, userErrors } = data.cartLinesRemove;
   if (!cart) throw new Error(userErrors[0]?.message ?? "Failed to remove cart line");
   return mapCart(cart);
+}
+
+/* ── Attribution : d'où venait la visite qui a mené au paiement ─────────
+   Posé sur le panier au moment du départ vers le paiement, l'attribut
+   suit le panier jusqu'à la commande (`customAttributes` côté Admin),
+   où le tableau de bord le relit pour ventiler le chiffre d'affaires par
+   canal. Préfixé `_` : Shopify ne l'affiche pas à la cliente.
+   Rien d'autre que le canal (« social:instagram ») n'y est écrit.
+
+   Seul attribut de niveau panier du site : `cartAttributesUpdate`
+   remplace la liste entière, ce qui serait à revoir le jour où un autre
+   attribut de panier apparaîtrait. Mutation : jamais rejouée (shopifyFetch). */
+export const SOURCE_ATTRIBUTE = "_lilog_source";
+
+const CART_ATTRIBUTES_UPDATE_MUTATION = /* GraphQL */ `
+  mutation cartAttributesUpdate($cartId: ID!, $attributes: [AttributeInput!]!) {
+    cartAttributesUpdate(cartId: $cartId, attributes: $attributes) {
+      cart { id }
+      userErrors { message }
+    }
+  }
+`;
+
+export async function setCartSourceAttribute(cartId: string, source: string): Promise<void> {
+  const data = await shopifyFetch<{
+    cartAttributesUpdate: { cart: { id: string } | null; userErrors: { message: string }[] };
+  }>(CART_ATTRIBUTES_UPDATE_MUTATION, { cartId, attributes: [{ key: SOURCE_ATTRIBUTE, value: source }] }, 0);
+  const { cart, userErrors } = data.cartAttributesUpdate;
+  if (!cart || userErrors.length) throw new Error(userErrors[0]?.message ?? "cartAttributesUpdate failed");
 }
