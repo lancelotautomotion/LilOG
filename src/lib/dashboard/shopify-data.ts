@@ -40,10 +40,20 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function explain(err: unknown): ShopifyDataError {
   const message = err instanceof Error ? err.message : String(err);
-  if (/access denied|required access|access scope/i.test(message)) {
-    const scope = message.match(/`?(read_[a-z_]+)`?/)?.[1];
+  /* Le texte brut de Shopify est gardé en fin de message : il dit quel champ
+     coince, ce qui suffit à trancher sans relire les journaux Vercel. Il ne
+     contient rien de secret (ni jeton, ni donnée cliente). */
+  const raw = message.replace(/^Shopify Admin API error:\s*/, "").slice(0, 300);
+  if (/not approved to access|protected customer data/i.test(message)) {
     return new ShopifyDataError(
-      `Accès refusé par Shopify${scope ? ` : portée ${scope} manquante` : ""}. À ajouter sur l'appli du Dev Dashboard Shopify, puis réinstaller l'appli.`,
+      `Shopify bloque l'accès aux données clientes protégées : dans le Dev Dashboard Shopify, demander l'accès « Protected customer data » pour l'appli. Détail Shopify : ${raw}`,
+      "scope",
+    );
+  }
+  if (/access denied|required access|access scope/i.test(message)) {
+    const scopes = [...new Set(message.match(/\b(?:read|write)_[a-z_]+/g) ?? [])];
+    return new ShopifyDataError(
+      `Accès refusé par Shopify${scopes.length ? ` : portée ${scopes.join(", ")} manquante` : ""}. À ajouter sur l'appli du Dev Dashboard Shopify, puis approuver la nouvelle version sur la boutique. Détail Shopify : ${raw}`,
       "scope",
     );
   }

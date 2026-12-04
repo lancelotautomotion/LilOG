@@ -88,9 +88,17 @@ export async function adminFetch<T>(query: string, variables: Record<string, unk
   if (res.status === 401) cached = null;
   if (!res.ok) throw new Error(`Shopify Admin API error: ${res.status}`);
 
-  const json = (await res.json()) as { data?: T; errors?: { message: string }[] };
+  const json = (await res.json()) as {
+    data?: T;
+    errors?: { message: string; extensions?: { requiredAccess?: string } }[];
+  };
   if (json.errors?.length) {
-    throw new Error(`Shopify Admin API error: ${json.errors.map((e) => e.message).join(", ")}`);
+    /* `requiredAccess` nomme la portée manquante quand le message ne le
+       fait pas : c'est ce qui permet de dire QUOI ajouter à l'appli. */
+    const detail = json.errors
+      .map((e) => (e.extensions?.requiredAccess ? `${e.message} (${e.extensions.requiredAccess})` : e.message))
+      .join(", ");
+    throw new Error(`Shopify Admin API error: ${detail}`);
   }
   if (!json.data) throw new Error("Shopify Admin API error: empty response");
   return json.data;
