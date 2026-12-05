@@ -795,6 +795,15 @@ export function ProductDetail({ product, related }: { product: ProductDetailType
                   <p className={`${MONO} mt-2.5 text-[0.8125rem] text-[#d4006e]`}>⚠ {addError}</p>
                 )}
 
+                {/* Frais de port affichés avant le panier : la question
+                    « combien coûte la livraison ? » ne doit pas attendre
+                    le paiement. */}
+                <p
+                  className={`${MONO} mt-3 flex items-center gap-1.5 text-[0.875rem] font-bold tracking-[0.04em] text-[#3b3550]`}
+                >
+                  <span aria-hidden>📦</span> {t.pdp.shippingFrom}
+                </p>
+
                 {/* SYSTEM_LOGS : dans la colonne de droite, sous l'achat :
                     c'est lui qui occupe la hauteur laissée libre par le
                     lecteur photo, au lieu de s'étaler en pleine largeur

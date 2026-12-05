@@ -63,6 +63,7 @@ export interface Dict {
     detailsH: string; detailsBody: string;
     shippingH: string; shippingBody: string;
     completeLook: string;
+    shippingFrom: string;
   };
   cart: {
     title: string; empty: string; emptyCta: string;
@@ -119,6 +120,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "Details & care", detailsBody: "Follow the washing instructions on each item's label. If no label is present, we recommend a delicate cycle or dry clean to preserve the fabric.",
       shippingH: "Shipping & returns", shippingBody: "Tracked shipping from Paris. Orders are dispatched within 3 business days. As every piece is one of one, returns are accepted within 14 days if unworn.",
       completeLook: "Complete your look",
+      shippingFrom: "Shipping from €3.50",
     },
     cart: {
       title: "Your cart", empty: "Your cart is empty", emptyCta: "Continue shopping",
@@ -174,6 +176,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "Détails & entretien", detailsBody: "Suivez les indications de lavage présentes sur l'étiquette de chaque pièce. En l'absence d'étiquette, nous recommandons un lavage en cycle délicat ou à sec afin de préserver les matières.",
       shippingH: "Livraison & retours", shippingBody: "Livraison suivie depuis Paris. Les commandes sont expédiées sous 3 jours ouvrés. Chaque pièce étant unique, les retours sont acceptés sous 14 jours si non portée.",
       completeLook: "Complétez votre look",
+      shippingFrom: "Livraison dès 3,50 €",
     },
     cart: {
       title: "Votre panier", empty: "Ton panier est vide", emptyCta: "Continuer mes achats",
@@ -229,6 +232,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "Detalles y cuidado", detailsBody: "Siga las instrucciones de lavado de la etiqueta de cada prenda. En ausencia de etiqueta, recomendamos un ciclo delicado o limpieza en seco para preservar los tejidos.",
       shippingH: "Envío y devoluciones", shippingBody: "Envío rastreado desde París. Los pedidos se envían en 3 días hábiles. Como cada pieza es única, se aceptan devoluciones en 14 días si no se ha usado.",
       completeLook: "Completa tu look",
+      shippingFrom: "Envío desde 3,50 €",
     },
     cart: {
       title: "Tu cesta", empty: "Tu cesta está vacía", emptyCta: "Seguir comprando",
@@ -284,6 +288,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "Dettagli e cura", detailsBody: "Seguire le istruzioni di lavaggio sull'etichetta di ogni capo. In assenza di etichetta, consigliamo un ciclo delicato o il lavaggio a secco per preservare i tessuti.",
       shippingH: "Spedizione e resi", shippingBody: "Spedizione tracciata da Parigi. Gli ordini vengono spediti entro 3 giorni lavorativi. Essendo ogni pezzo unico, i resi sono accettati entro 14 giorni se non indossato.",
       completeLook: "Completa il tuo look",
+      shippingFrom: "Spedizione da 3,50 €",
     },
     cart: {
       title: "Il tuo carrello", empty: "Il tuo carrello è vuoto", emptyCta: "Continua lo shopping",
@@ -339,6 +344,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "Details & Pflege", detailsBody: "Bitte folgen Sie den Pflegehinweisen auf dem Etikett jedes Kleidungsstücks. Falls kein Etikett vorhanden ist, empfehlen wir einen Schonwaschgang oder chemische Reinigung, um die Materialien zu schonen.",
       shippingH: "Versand & Rückgabe", shippingBody: "Versand mit Sendungsverfolgung aus Paris. Bestellungen werden innerhalb von 3 Werktagen versandt. Da jedes Stück ein Einzelstück ist, sind Rückgaben innerhalb von 14 Tagen ungetragen möglich.",
       completeLook: "Vervollständige deinen Look",
+      shippingFrom: "Versand ab 3,50 €",
     },
     cart: {
       title: "Dein Warenkorb", empty: "Dein Warenkorb ist leer", emptyCta: "Weiter einkaufen",
@@ -394,6 +400,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "Детали и уход", detailsBody: "Следуйте инструкциям по уходу на этикетке каждого изделия. При отсутствии этикетки рекомендуем деликатную стирку или химчистку для сохранения тканей.",
       shippingH: "Доставка и возврат", shippingBody: "Доставка с трек-номером из Парижа. Заказы отправляются в течение 3 рабочих дней. Поскольку каждая вещь единственная в своём роде, возврат принимается в течение 14 дней без следов носки.",
       completeLook: "Дополните образ",
+      shippingFrom: "Доставка от 3,50 €",
     },
     cart: {
       title: "Ваша корзина", empty: "Ваша корзина пуста", emptyCta: "Продолжить покупки",
@@ -449,6 +456,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "细节与保养", detailsBody: "请遵照每件商品标签上的洗涤说明。如无标签，建议选择轻柔洗涤或干洗，以保护面料。",
       shippingH: "配送与退货", shippingBody: "巴黎发货，可追踪物流。订单将在3个工作日内发出。由于每件单品独一无二，未穿着可在14天内退货。",
       completeLook: "搭配全look",
+      shippingFrom: "运费 3.50 € 起",
     },
     cart: {
       title: "购物袋", empty: "购物袋是空的", emptyCta: "继续购物",
@@ -504,6 +512,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "詳細＆お手入れ", detailsBody: "各商品のタグに記載された洗濯表示に従ってください。タグがない場合は、素材を保護するためデリケートコースまたはドライクリーニングをお勧めします。",
       shippingH: "配送＆返品", shippingBody: "パリから追跡可能な配送。ご注文は3営業日以内に発送されます。一点物のため、未着用の場合14日以内の返品が可能です。",
       completeLook: "コーディネートを完成させる",
+      shippingFrom: "送料 3.50 €〜",
     },
     cart: {
       title: "カート", empty: "カートは空です", emptyCta: "ショッピングを続ける",
@@ -559,6 +568,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "상세 정보 & 관리", detailsBody: "각 상품의 라벨에 표시된 세탁 지침을 따르세요. 라벨이 없는 경우 소재 보호를 위해 섬세한 세탁 또는 드라이클리닝을 권장합니다.",
       shippingH: "배송 & 반품", shippingBody: "파리에서 추적 가능한 배송. 주문은 영업일 기준 3일 이내에 발송됩니다. 모든 제품이 단 하나뿐이므로, 미착용 상태로 14일 이내 반품이 가능합니다.",
       completeLook: "룩 완성하기",
+      shippingFrom: "배송비 3.50 €부터",
     },
     cart: {
       title: "장바구니", empty: "장바구니가 비어 있습니다", emptyCta: "쇼핑 계속하기",
