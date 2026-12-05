@@ -22,13 +22,11 @@
    balayage CRT passe dessus. Tout est neutralisé sous
    `prefers-reduced-motion`.
 
-   Ce module ne remplace pas FILE_EXPLORER.SYS, qui reste
-   l'index complet des onze rayons : il en met trois en avant
-   là où l'œil arrive en premier. C'est aussi pourquoi il ne
-   sort pas sur téléphone (`hidden md:block` sur la section) :
-   trois grandes photos à faire défiler avant d'arriver au
-   bureau n'y valent pas l'explorateur, qui donne accès aux onze
-   rayons en une grille d'icônes.
+   Il met trois rayons en avant là où l'œil arrive en premier.
+   L'index complet des onze rayons est dans le menu latéral
+   (l'ancien FILE_EXPLORER.SYS de l'accueil a été retiré). Il
+   ne sort pas sur téléphone (`hidden md:block` sur la section) :
+   trois grandes photos à faire défiler n'y valent pas le menu.
 
    ⚠ PAREFEU : Tailwind + feuille locale préfixée `lhc-`. Aucune
    classe de globals.css n'est touchée, donc aucune autre page ne
@@ -143,8 +141,7 @@ export function CategoryWindows() {
     /* `hidden md:block` : module réservé à l'ordinateur. Il n'a de sens
        qu'en trois fenêtres côte à côte ; empilées, elles font trois grandes
        photos à faire défiler avant d'arriver au reste du bureau, alors que
-       FILE_EXPLORER.SYS plus bas donne déjà accès aux onze rayons, en
-       beaucoup plus compact. Le point de bascule est `md` (768px), la
+       le menu latéral donne déjà accès aux onze rayons. Le point de bascule est `md` (768px), la
        largeur à partir de laquelle trois colonnes tiennent : la grille en
        dessous n'a donc plus de variante empilée, elle est toujours en
        `grid-cols-3`.
@@ -166,7 +163,7 @@ export function CategoryWindows() {
       <style>{CATEGORY_CSS}</style>
 
       {/* 1296px, pas `max-w-7xl` (1280px) : c'est le plafond que partagent
-          ARCADE_SLOT, FILE_EXPLORER.SYS et le reste de l'accueil. À 1280 le
+          ARCADE_SLOT, LICENCE_CADEAU.ISO et le reste de l'accueil. À 1280 le
           bloc se serait décalé de 8px de chaque côté par rapport à ses
           voisins, écart petit mais parfaitement visible sur un grand écran,
           où les bords des fenêtres s'alignent verticalement. */}
