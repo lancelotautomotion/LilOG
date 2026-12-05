@@ -79,7 +79,7 @@ export function VintedReviews() {
           icon="📖"
           bodyClassName="bg-white px-[clamp(16px,4vw,48px)] py-[clamp(24px,4vw,44px)]"
         >
-          <div className="grid items-start gap-[clamp(24px,4vw,48px)] lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+          <div className="grid items-start gap-[clamp(24px,4vw,48px)] lg:items-center lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
             {/* ---------- L'afficheur de note ---------- */}
             <div className="text-center lg:text-left">
               <p
