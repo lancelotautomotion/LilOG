@@ -25,7 +25,7 @@ import { LCD, MATRIX, MONO, PINK, WindowFrame } from "@/components/y2k/kit";
 
 /** Lien du profil Vinted (ex. https://www.vinted.fr/member/123456-lilogshop).
  *  Vide : le bouton « Voir tous les avis » n'est pas affiché. */
-const VINTED_PROFILE_URL = "";
+const VINTED_PROFILE_URL = "https://www.vinted.fr/member/13243501?tab=feedback";
 
 const REVIEWS = [
   { user: "ragtagcloset", text: "Beautiful shoes arrived quickly great seller thank you!", tint: "#ffd6ec" },
