@@ -5,8 +5,8 @@
    avis laissés sur le profil Vinted @lilogshop. But : rassurer une
    première visiteuse qui ne connaît pas encore la boutique.
 
-     à gauche   l'afficheur LCD : note en étoiles, nombre
-                d'évaluations, badge « Pro »
+     à gauche   la capture du profil Vinted (public/vinted-rating.png),
+                à remplacer quand le nombre d'évaluations évolue
      à droite   quelques avis recopiés tels quels, en cartes
                 « message du livre d'or »
 
@@ -20,11 +20,9 @@
    ============================================================ */
 
 import { useId } from "react";
+import Image from "next/image";
 import { LCD, MATRIX, MONO, PINK, WindowFrame } from "@/components/y2k/kit";
 
-/** Chiffres du profil Vinted, à tenir à jour à la main. */
-const RATING = 4.7;
-const REVIEW_COUNT = 384;
 /** Lien du profil Vinted (ex. https://www.vinted.fr/member/123456-lilogshop).
  *  Vide : le bouton « Voir tous les avis » n'est pas affiché. */
 const VINTED_PROFILE_URL = "";
@@ -95,28 +93,26 @@ export function VintedReviews() {
                 Elles ont signé le livre d&apos;or 💌
               </h2>
 
-              <div className="mt-5 inline-block w-full max-w-[320px] rounded-lg border-2 border-[#2b2b3d] bg-black px-5 py-4 text-left">
-                <div className="flex items-baseline gap-3">
-                  <span
-                    className={`${LCD} text-[3.4rem] leading-[0.85] text-green-400`}
-                    style={{ textShadow: "0 0 14px rgba(74,222,128,.7)" }}
-                  >
-                    {RATING.toFixed(1).replace(".", ",")}
-                  </span>
-                  <span className={`${MONO} text-[0.875rem] text-white/60`}>/ 5</span>
-                </div>
-                <div className="mt-2" role="img" aria-label={`Note de ${RATING} sur 5`}>
-                  <Stars value={RATING} size={22} />
-                </div>
-                <p className={`${MONO} mt-2 text-[0.875rem] font-bold tracking-[0.06em] text-white uppercase`}>
-                  {REVIEW_COUNT} évaluations
-                </p>
-                <p className={`${MONO} mt-1 flex items-center gap-2 text-[0.8125rem] text-white/60`}>
-                  @lilogshop
-                  <span className="rounded-full border border-white/40 px-2 py-px text-[0.6875rem] text-white/80">Pro</span>
-                  sur Vinted
-                </p>
-              </div>
+              {/* La capture du profil Vinted, telle quelle : une vraie
+                  capture rassure plus qu'un chiffre recomposé. */}
+              <figure
+                className="mx-auto mt-5 w-full max-w-[340px] -rotate-1 rounded-lg border-2 border-[#2a1266] bg-white p-2 lg:mx-0"
+                style={{ boxShadow: "0 6px 0 rgba(42,18,102,.14)" }}
+              >
+                <Image
+                  src="/vinted-rating.png"
+                  alt="Profil Vinted Lil'OG (@lilogshop), vendeuse Pro : 384 évaluations"
+                  width={526}
+                  height={216}
+                  sizes="340px"
+                  className="h-auto w-full"
+                />
+                <figcaption
+                  className={`${MONO} mt-1.5 border-t border-dashed border-[#c6c2d8] pt-1.5 text-center text-[0.6875rem] font-bold tracking-[0.12em] text-[#6b6382] uppercase`}
+                >
+                  📸 Capture du profil Vinted
+                </figcaption>
+              </figure>
 
               <p className={`${MONO} mt-4 text-[0.9375rem] leading-[1.6] text-[#3b3550]`}>
                 Avant le site, il y avait Vinted. Des centaines de pièces envoyées, et autant de
