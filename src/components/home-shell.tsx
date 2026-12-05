@@ -10,6 +10,7 @@
      01  CAMCORDER_OS       hero plein écran, viseur de caméscope
      02  CHRISTMAS_PICKS.EXE  même rangée sur le tag Shopify `noel`, sous la neige
          LOUNA_PICKS.EXE    rangée défilante des coups de cœur de Louna
+         GUESTBOOK.EXE      les évaluations Vinted, pour rassurer
      03  CATEGORIES.EXE     trois rayons en mini-fenêtres (ordinateur seul)
      04  ARCADE_SLOT        la borne qui lance la Dressing Machine
      05  FILE_EXPLORER.SYS  les rayons en dossiers, pas en grille
@@ -40,6 +41,7 @@ import { LounaPicks } from "@/components/home/louna-picks";
 import { FileExplorer } from "@/components/home/file-explorer";
 import { ReadmeWindow } from "@/components/home/readme-window";
 import { AnnounceBar } from "@/components/home/announce-bar";
+import { VintedReviews } from "@/components/home/vinted-reviews";
 import type { Product } from "@/lib/shopify/types";
 
 const SHELL_CSS = `
@@ -190,6 +192,7 @@ export function HomeShell({ highlights = [], christmas = [] }: { highlights?: Pr
             snow
           />
           <LounaPicks products={highlights} />
+          <VintedReviews />
           <CategoryWindows />
           <ArcadeSlot />
           <FileExplorer />
