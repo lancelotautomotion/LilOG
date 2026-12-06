@@ -337,13 +337,13 @@ function Newsletter({ className = "" }: { className?: string }) {
         <button
           type="button"
           onClick={copyCode}
-          aria-label={`${t.bf.copy} ${code}`}
+          aria-label={`${t.ui.copy} ${code}`}
           className="inline-flex items-center gap-2 rounded-md border border-dashed bg-white px-2 py-0.5"
           style={{ borderColor: PINK }}
         >
           <span className="tracking-[0.1em] text-[#1E2430] select-all">{code}</span>
           <span className="text-[0.6875rem] uppercase" style={{ color: copied ? "#1f9d55" : PINK }}>
-            {copied ? t.bf.copied : t.bf.copy}
+            {copied ? t.ui.copied : t.ui.copy}
           </span>
         </button>
       </div>

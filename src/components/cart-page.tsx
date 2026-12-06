@@ -4,7 +4,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n-context";
-import { isPromoLive, PROMO_CODE } from "@/lib/promo";
+import { holidayPhase } from "@/lib/holidays";
 import { useHydrated } from "@/lib/stored";
 import { useCart } from "@/lib/cart-context";
 import { trackBeginCheckout, trackViewCart } from "@/lib/analytics";
@@ -139,10 +139,10 @@ export function CartPage() {
   const { t } = useLanguage();
   const { data: session } = useSession();
   const { cart, count, pending, loaded, removeItem, addItem } = useCart();
-  /* Le test de la fenêtre promo lit la date du navigateur : il ne peut se
-     faire qu'une fois hydraté (les pages sont servies en statique). */
+  /* La fermeture des fêtes se décide sur la date du navigateur : le test ne
+     peut se faire qu'une fois hydraté (les pages sont servies en statique). */
   const hydrated = useHydrated();
-  const promoLive = hydrated && isPromoLive();
+  const holiday = hydrated ? holidayPhase() : null;
   const firstName = session?.user?.name?.split(" ")[0] ?? null;
   const [menu, setMenu] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -527,6 +527,19 @@ export function CartPage() {
                         : t.cart.subtotalNote}
                   </p>
 
+                  {/* Fermeture des fêtes : lue avant de payer. Une carte cadeau
+                      seule part par e-mail, la pause ne la concerne pas. */}
+                  {holiday && !onlyDigital && (
+                    <p
+                      role="note"
+                      className={`${MONO} m-0 rounded border border-dashed border-[#7147d4] bg-[#f3eeff] px-2.5 py-2 text-[0.8125rem] leading-snug text-[#2a1370]`}
+                    >
+                      <strong className="tracking-[0.04em] uppercase">🎄 {t.holidays.title}</strong>
+                      <br />
+                      {holiday === "closed" ? t.holidays.closed : t.holidays.before}
+                    </p>
+                  )}
+
                   {/* CHECKOUT_PROTOCOL : gros bouton chunky 3D violet / rose néon */}
                   <button
                     type="button"
@@ -537,12 +550,6 @@ export function CartPage() {
                   >
                     [ ⚡ DÉMARRER LE TRANSFERT (PAYER {subtotal.toFixed(2)}€) ]
                   </button>
-
-                  {promoLive && (
-                    <p className={`${MONO} m-0 rounded border border-dashed border-[#d3016d] bg-[#fff0f8] px-2.5 py-1.5 text-center text-[0.8125rem] leading-snug text-[#8c1046]`}>
-                      🖤 BLACK FRIDAY : -20 % avec le code <strong>{PROMO_CODE}</strong> à saisir au paiement
-                    </p>
-                  )}
 
                   <p className={`${MONO} m-0 text-center text-[0.8125rem] leading-snug text-[#6b6480]`}>
                     🔒 Paiement sécurisé · Visa · Mastercard · Amex · Klarna · Alma

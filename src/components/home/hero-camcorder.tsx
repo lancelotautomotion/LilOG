@@ -19,9 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
 import { useLanguage } from "@/lib/i18n-context";
 import { Typewriter } from "@/components/typewriter";
-import { LCD, MONO, NEON, PINK } from "@/components/y2k/kit";
-import { ChromeStar, GemSticker } from "@/components/contact/stickers";
-import { isPromoLive, PROMO_CODE } from "@/lib/promo";
+import { MONO, NEON } from "@/components/y2k/kit";
 
 /**
  * Vidéo de fond. Le fichier n'est pas versionné (poids) : dépose
@@ -83,17 +81,8 @@ const HERO_CSS = `
    repli, volontairement basse, ne sert qu'avant la mesure. */
 .lhz-bg{top:var(--lhz-nav-b, calc(44px + var(--lhb-h, 0px)))}
 
-/* Strass de l'encart promo : même flottement que ceux de /login,
-   durées décalées pour éviter un battement synchrone. */
-@keyframes lhzBob{
-  0%,100%{transform:translate3d(0,0,0) rotate(var(--r,0deg)) scale(1)}
-  50%{transform:translate3d(0,-7%,0) rotate(calc(var(--r,0deg) + 6deg)) scale(1.05)}
-}
-.lhz-strass{display:block;height:100%;width:100%;animation:lhzBob 7s ease-in-out infinite;filter:drop-shadow(0 3px 4px rgba(30,36,48,.35))}
-
 @media (prefers-reduced-motion: reduce){
   .lhz-track,.lhz-rec,.lhz-caret,.lhz-bounce{animation:none!important}
-  .lhz-strass{animation:none!important;transform:rotate(var(--r,0deg))}
 }
 `;
 
@@ -156,127 +145,6 @@ function Brackets() {
       <span className={`${base} top-0 right-0 border-t-2 border-r-2`} />
       <span className={`${base} bottom-0 left-0 border-b-2 border-l-2`} />
       <span className={`${base} right-0 bottom-0 border-r-2 border-b-2`} />
-    </div>
-  );
-}
-
-/* ============================================================
-   Encart promo : Black Friday Month
-   ------------------------------------------------------------
-   Visible du 15 nov. 2026 00:00 au 29 nov. 2026 23:59 inclus, heure de Paris :
-   voir `@/lib/promo`, partagé avec la fenêtre d'accueil.
-   ============================================================ */
-
-/** Fond de l'encart : la pastille plastique fournie, recadrée au plus près. */
-const PROMO_PILL = "/black-friday-pill.webp";
-
-/** Strass de la maison (mêmes pastilles et teintes que /login et /faq),
-    posés à cheval sur les bords de la pastille. */
-const STRASS_STAR: [string, string, string] = ["#FFB3D6", "#F0509A", "#B7175C"];
-const STRASS_HEART: [string, string, string] = ["#FFC0DF", "#EE4B96", "#B3155A"];
-/* Tailles des strass : grand, moyen, petit. */
-const STRASS_SIZE = {
-  L: "clamp(24px,3vw,42px)",
-  M: "clamp(18px,2.2vw,30px)",
-  S: "clamp(12px,1.5vw,20px)",
-} as const;
-
-/** Strass serrés tout autour de la pastille, à cheval sur son bord.
-    x / y en % de la pastille (centre du strass), jamais sur le texte. */
-const PROMO_STRASS: { x: number; y: number; s: keyof typeof STRASS_SIZE; k: "chrome" | "star" | "heart"; r: number }[] = [
-  /* Bord haut */
-  { x: 3, y: 10, s: "L", k: "chrome", r: -14 },
-  { x: 12, y: 0, s: "S", k: "heart", r: 8 },
-  { x: 21, y: -2, s: "M", k: "star", r: 14 },
-  { x: 31, y: 1, s: "S", k: "star", r: -10 },
-  { x: 40, y: -4, s: "M", k: "heart", r: -6 },
-  { x: 50, y: 0, s: "S", k: "chrome", r: 12 },
-  { x: 60, y: -3, s: "M", k: "star", r: -16 },
-  { x: 70, y: 1, s: "S", k: "heart", r: 10 },
-  { x: 79, y: -2, s: "L", k: "star", r: 12 },
-  { x: 89, y: 2, s: "S", k: "chrome", r: -8 },
-  { x: 97, y: 14, s: "M", k: "heart", r: 16 },
-  /* Flancs */
-  { x: -1, y: 52, s: "M", k: "star", r: 18 },
-  { x: 101, y: 50, s: "S", k: "star", r: -12 },
-  /* Bord bas */
-  { x: 3, y: 90, s: "S", k: "heart", r: -12 },
-  { x: 11, y: 100, s: "M", k: "star", r: -8 },
-  { x: 20, y: 103, s: "L", k: "heart", r: 10 },
-  { x: 30, y: 99, s: "S", k: "chrome", r: 14 },
-  { x: 39, y: 104, s: "M", k: "star", r: -14 },
-  { x: 49, y: 100, s: "S", k: "heart", r: 6 },
-  { x: 58, y: 103, s: "M", k: "chrome", r: -10 },
-  { x: 67, y: 99, s: "S", k: "star", r: 16 },
-  { x: 76, y: 103, s: "M", k: "heart", r: -6 },
-  { x: 86, y: 99, s: "S", k: "star", r: 10 },
-  { x: 96, y: 88, s: "L", k: "star", r: -12 },
-];
-
-function StrassNode({ k, uid }: { k: "chrome" | "star" | "heart"; uid: string }) {
-  if (k === "chrome") return <ChromeStar uid={uid} />;
-  return <GemSticker uid={uid} shape={k} hue={k === "heart" ? STRASS_HEART : STRASS_STAR} />;
-}
-
-function PromoBadge({ label, codeLabel }: { label: string; codeLabel: string }) {
-  const [on, setOn] = useState(false);
-
-  useEffect(() => {
-    const check = () => setOn(isPromoLive());
-
-    check();
-  }, []);
-
-  if (!on) return null;
-
-  return (
-    <div
-      className="absolute right-10 bottom-24 z-30 w-[min(70vw,270px)] md:right-24 md:bottom-32 md:w-[clamp(330px,27vw,430px)]"
-    >
-      <div
-        className="flex aspect-[1829/464] w-full flex-col items-center justify-center bg-contain bg-center bg-no-repeat px-[9%] text-center"
-        style={{ backgroundImage: `url(${PROMO_PILL})`, filter: "drop-shadow(0 6px 18px rgba(0,0,0,.45))" }}
-      >
-        {/* VT323 : police LCD de la maison, plus étroite et plus basse sur
-            ligne que la mono, d'où un corps plus grand. */}
-        <p
-          className={`${LCD} text-[clamp(1.25rem,2.1vw,2rem)] leading-[0.85] tracking-[0.08em] whitespace-nowrap text-black uppercase`}
-        >
-          Black Friday Month
-        </p>
-        <p
-          className={`${MONO} mt-[0.3em] text-[clamp(0.625rem,0.9vw,0.8125rem)] leading-tight font-bold tracking-[0.02em]`}
-          style={{ color: PINK }}
-        >
-          {label}
-        </p>
-        <p
-          className={`${MONO} mt-[0.35em] text-[clamp(0.625rem,0.9vw,0.8125rem)] leading-tight font-bold tracking-[0.04em] whitespace-nowrap text-black`}
-        >
-          {codeLabel} <span className="tracking-[0.1em] underline decoration-2 underline-offset-2" style={{ textDecorationColor: PINK }}>{PROMO_CODE}</span>
-        </p>
-      </div>
-
-      {PROMO_STRASS.map((st, i) => (
-        <span
-          key={i}
-          aria-hidden
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${st.x}%`, top: `${st.y}%`, width: STRASS_SIZE[st.s], height: STRASS_SIZE[st.s] }}
-        >
-          {/* Durées et départs décalés : pas de battement synchrone. */}
-          <span
-            className="lhz-strass"
-            style={{
-              ["--r" as string]: `${st.r}deg`,
-              animationDuration: `${6 + ((i * 7) % 5) * 0.8}s`,
-              animationDelay: `${-((i * 1.3) % 6)}s`,
-            }}
-          >
-            <StrassNode k={st.k} uid={`bf-strass-${i}`} />
-          </span>
-        </span>
-      ))}
     </div>
   );
 }
@@ -535,8 +403,6 @@ export function HeroCamcorder() {
           ))}
         </p>
       </div>
-
-      <PromoBadge label={t.hero.promo} codeLabel={t.bf.code} />
 
       {/* ---- Ligne basse : date, mode, invite de défilement ---- */}
       <div className="absolute inset-x-10 bottom-4 z-30 flex items-end justify-between gap-3 md:inset-x-24 md:bottom-9">

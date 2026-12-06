@@ -16,6 +16,9 @@
      05  LICENCE_CADEAU.ISO l'encart CD-ROM de la carte cadeau
      06  README.TXT         l'histoire de la maison en Bloc-notes
 
+   Par-dessus, pendant la période de `@/lib/holidays` :
+   FERMETURE_FETES.EXE, la fenêtre qui annonce la fermeture des fêtes.
+
    Pas de grille de produits classique : hormis la rangée des
    coups de cœur, la marchandise se découvre par la Dressing Machine
    ou par les rayons de CATEGORIES.EXE.
@@ -40,6 +43,7 @@ import { LounaPicks } from "@/components/home/louna-picks";
 import { ReadmeWindow } from "@/components/home/readme-window";
 import { AnnounceBar } from "@/components/home/announce-bar";
 import { VintedReviews } from "@/components/home/vinted-reviews";
+import { HolidayPopup } from "@/components/holiday-popup";
 import type { Product } from "@/lib/shopify/types";
 
 const SHELL_CSS = `
@@ -101,6 +105,7 @@ export function HomeShell({ highlights = [], christmas = [] }: { highlights?: Pr
         <Nav onMenu={() => setMenu(true)} />
       </div>
       <Drawer open={menu} onClose={() => setMenu(false)} />
+      <HolidayPopup />
 
       <HeroCamcorder />
 
