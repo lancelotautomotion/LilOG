@@ -255,7 +255,7 @@ export function AccountDashboard({
                             ⚠️ Alerte style : Get in, babe.<br />
                             Ta première pépite t&apos;attend déjà.
                           </p>
-                          <a href="/#drops" className="account-btn primary acct-orders-cta-btn">SETUP_MY_LOOK.EXE →</a>
+                          <a href="/catalogue" className="account-btn primary acct-orders-cta-btn">SETUP_MY_LOOK.EXE →</a>
                         </div>
                       ) : (
                         <div className="acct-order-table-wrap">
@@ -313,7 +313,7 @@ export function AccountDashboard({
                               ⚠️ Alerte style : Get in, babe.<br />
                               Ta première pépite t&apos;attend déjà.
                             </p>
-                            <a href="/#drops" className="account-btn primary acct-orders-cta-btn">SETUP_MY_LOOK.EXE →</a>
+                            <a href="/catalogue" className="account-btn primary acct-orders-cta-btn">SETUP_MY_LOOK.EXE →</a>
                           </>
                         )}
                       </div>

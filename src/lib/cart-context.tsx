@@ -44,6 +44,17 @@ interface CartContextValue {
 
 const CartContext = createContext<CartContextValue | null>(null);
 
+/* Annoncé sur `window` après chaque ajout accepté par Shopify, avec les
+   déclinaisons ajoutées : une notice peut ainsi réagir au geste d'ajout,
+   d'où qu'il vienne (fiche, rayon, Dressing Machine…), sans que chaque
+   bouton ait à la prévenir. Voir HolidayCartNotice. */
+export const CART_ADDED_EVENT = "lilog:cart-added";
+export type CartAddedDetail = { variantIds: string[] };
+
+function announceAdded(variantIds: string[]) {
+  window.dispatchEvent(new CustomEvent<CartAddedDetail>(CART_ADDED_EVENT, { detail: { variantIds } }));
+}
+
 /* Dernier nombre d'articles connu. Sert uniquement à afficher la pastille
    du panier dès l'hydratation, sans attendre l'aller-retour serveur : sans
    lui, la pastille apparaîtrait après coup sur chaque chargement de page.
@@ -107,6 +118,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
          chaque bouton : un seul point couvre tous les ajouts, et un
          ajout refusé (pièce déjà vendue) n'est pas compté. */
       if (cart) trackAddToCart(cart.lines, [{ variantId, quantity }], cart.currency);
+      announceAdded([variantId]);
     } finally {
       setPending(false);
     }
@@ -120,6 +132,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (error) throw new Error(error);
       setCart(cart);
       if (cart) trackAddToCart(cart.lines, lines, cart.currency);
+      announceAdded(lines.map((l) => l.variantId));
     } finally {
       setPending(false);
     }

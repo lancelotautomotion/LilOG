@@ -137,8 +137,8 @@ export function WelcomePopup() {
           <button
             type="button"
             onClick={() => setOpen(false)}
-            aria-label={t.bf.close}
-            title={t.bf.close}
+            aria-label={t.ui.close}
+            title={t.ui.close}
             className={`grid h-6 w-7 shrink-0 place-items-center rounded-md border border-[#c6c2d8] ${PLASTIC_FACE} text-[0.875rem] leading-none font-bold text-[#262626] ${PLASTIC} ${PLASTIC_PRESS}`}
           >
             ×
@@ -181,7 +181,7 @@ export function WelcomePopup() {
                 <button
                   type="button"
                   onClick={copyCode}
-                  aria-label={`${t.bf.copy} ${code}`}
+                  aria-label={`${t.ui.copy} ${code}`}
                   className="mt-2 inline-flex items-center gap-3 rounded-lg border-2 border-dashed bg-white px-4 py-2 transition hover:bg-[#fff0f8]"
                   style={{ borderColor: PINK }}
                 >
@@ -192,7 +192,7 @@ export function WelcomePopup() {
                     className={`${MONO} rounded-md px-2 py-1 text-[0.6875rem] font-bold tracking-[0.1em] uppercase`}
                     style={{ color: "#fff", background: copied ? "#1f9d55" : PINK }}
                   >
-                    {copied ? t.bf.copied : t.bf.copy}
+                    {copied ? t.ui.copied : t.ui.copy}
                   </span>
                 </button>
                 <p className={`${MONO} mt-3 text-[0.8125rem] leading-snug text-[#5b5370]`}>{w.hint}</p>

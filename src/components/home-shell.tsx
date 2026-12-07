@@ -10,15 +10,18 @@
      01  CAMCORDER_OS       hero plein écran, viseur de caméscope
      02  CHRISTMAS_PICKS.EXE  même rangée sur le tag Shopify `noel`, sous la neige
          LOUNA_PICKS.EXE    rangée défilante des coups de cœur de Louna
+         GUESTBOOK.EXE      les évaluations Vinted, pour rassurer
      03  CATEGORIES.EXE     trois rayons en mini-fenêtres (ordinateur seul)
      04  ARCADE_SLOT        la borne qui lance la Dressing Machine
-     05  FILE_EXPLORER.SYS  les rayons en dossiers, pas en grille
-     06  LICENCE_CADEAU.ISO l'encart CD-ROM de la carte cadeau
-     07  README.TXT         l'histoire de la maison en Bloc-notes
+     05  LICENCE_CADEAU.ISO l'encart CD-ROM de la carte cadeau
+     06  README.TXT         l'histoire de la maison en Bloc-notes
+
+   Par-dessus, pendant la période de `@/lib/holidays` :
+   FERMETURE_FETES.EXE, la fenêtre qui annonce la fermeture des fêtes.
 
    Pas de grille de produits classique : hormis la rangée des
    coups de cœur, la marchandise se découvre par la Dressing Machine
-   ou par les dossiers de l'explorateur.
+   ou par les rayons de CATEGORIES.EXE.
 
    ⚠ PAREFEU : les modules vivent dans `components/home/` et
    n'utilisent que Tailwind + leurs feuilles locales préfixées.
@@ -37,9 +40,10 @@ import { ArcadeSlot } from "@/components/home/arcade-slot";
 import { GiftCardPromo } from "@/components/home/gift-card-promo";
 import { CategoryWindows } from "@/components/home/category-windows";
 import { LounaPicks } from "@/components/home/louna-picks";
-import { FileExplorer } from "@/components/home/file-explorer";
 import { ReadmeWindow } from "@/components/home/readme-window";
 import { AnnounceBar } from "@/components/home/announce-bar";
+import { VintedReviews } from "@/components/home/vinted-reviews";
+import { HolidayPopup } from "@/components/holiday-popup";
 import type { Product } from "@/lib/shopify/types";
 
 const SHELL_CSS = `
@@ -101,6 +105,7 @@ export function HomeShell({ highlights = [], christmas = [] }: { highlights?: Pr
         <Nav onMenu={() => setMenu(true)} />
       </div>
       <Drawer open={menu} onClose={() => setMenu(false)} />
+      <HolidayPopup />
 
       <HeroCamcorder />
 
@@ -190,9 +195,9 @@ export function HomeShell({ highlights = [], christmas = [] }: { highlights?: Pr
             snow
           />
           <LounaPicks products={highlights} />
+          <VintedReviews />
           <CategoryWindows />
           <ArcadeSlot />
-          <FileExplorer />
           <GiftCardPromo />
           <ReadmeWindow />
         </div>

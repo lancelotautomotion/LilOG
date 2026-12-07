@@ -19,9 +19,12 @@ export interface Dict {
   menu: { title: string; close: string; dmTagline: string };
   cat: Record<string, string>;
   foot: { selltous: string; tagline: string };
-  hero: { kicker: string; line: string; words: string[]; shop: string; story: string; avail: string; promo: string };
-  /** Fenêtre BLACK_FRIDAY.EXE, ouverte à l'arrivée sur le site. */
-  bf: { body: string; cta: string; close: string; code: string; copy: string; copied: string };
+  hero: { kicker: string; line: string; words: string[]; shop: string; story: string; avail: string };
+  /** Libellés communs des fenêtres : fermer, copier un code. */
+  ui: { close: string; copy: string; copied: string };
+  /** Fermeture des fêtes : fenêtre de l'accueil, notice d'ajout au panier,
+   *  encart du panier. `before` avant le 20 déc., `closed` du 20 déc. au 3 janv. */
+  holidays: { title: string; range: string; before: string; closed: string; ok: string; cta: string };
   /** Bande + fenêtre STAR_CLUB.EXE : -10 % sur la première commande. */
   welcome: {
     band: string; bandShort: string; bandCta: string; title: string; sub: string; body: string;
@@ -63,6 +66,7 @@ export interface Dict {
     detailsH: string; detailsBody: string;
     shippingH: string; shippingBody: string;
     completeLook: string;
+    shippingFrom: string;
   };
   cart: {
     title: string; empty: string; emptyCta: string;
@@ -88,8 +92,12 @@ export const DICT: Record<LangCode, Dict> = {
     },
     foot: { selltous: "Sell to us", tagline: "Pre-loved since the Y2K · Paris" },
     hero: { kicker: "Lil'OG · Vintage, Reborn", line: "If you're here, you're...",
-      words: ["a baddie", "a star", "an icon", "a fashionista"], shop: "Shop the drop", story: "Our story", avail: "Regular drops · Don't miss them", promo: "-20% on EVERYTHING from Nov 15 to 29" },
-    bf: { body: "on EVERYTHING, from November 15 to 29", cta: "Shop now", close: "Close", code: "with code", copy: "Copy", copied: "Copied!" },
+      words: ["a baddie", "a star", "an icon", "a fashionista"], shop: "Shop the drop", story: "Our story", avail: "Regular drops · Don't miss them" },
+    ui: { close: "Close", copy: "Copy", copied: "Copied!" },
+    holidays: { title: "Holiday closure", range: "Dec 20 » Jan 4",
+      before: "Orders stay open until December 20, 2026. The shop will then close and reopen on January 4, 2027.",
+      closed: "The shop is closed for the holidays, but orders stay open: we keep accepting and charging them, and shipping resumes from January 4, 2027.",
+      ok: "Got it", cta: "Shop now" },
     welcome: { band: "First order? Get 10% off", bandShort: "10% off 1st order", bandCta: "Get my code", title: "Join the Lil'OG team", sub: "on your first order", body: "Drops before everyone else, one-of-a-kind pieces first.", email: "Your email", placeholder: "you@email.com", submit: "Unlock my code", sending: "Sending…", invalid: "This email address isn't valid.", error: "Oops, try again in a moment.", consent: "By signing up, you agree to receive Lil'OG emails. Unsubscribe anytime.", privacy: "Privacy policy", unlocked: "Code unlocked!", hint: "Enter it at checkout, on your first order." },
     home: {
       scroll: "SCROLL",
@@ -119,6 +127,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "Details & care", detailsBody: "Follow the washing instructions on each item's label. If no label is present, we recommend a delicate cycle or dry clean to preserve the fabric.",
       shippingH: "Shipping & returns", shippingBody: "Tracked shipping from Paris. Orders are dispatched within 3 business days. As every piece is one of one, returns are accepted within 14 days if unworn.",
       completeLook: "Complete your look",
+      shippingFrom: "Shipping from €3.50",
     },
     cart: {
       title: "Your cart", empty: "Your cart is empty", emptyCta: "Continue shopping",
@@ -143,8 +152,12 @@ export const DICT: Record<LangCode, Dict> = {
     },
     foot: { selltous: "Vendez-nous", tagline: "Seconde main depuis le Y2K · Paris" },
     hero: { kicker: "Lil'OG · Vintage, Renaissance", line: "Si tu es ici, c'est que t'es...",
-      words: ["une baddie", "une star", "une icône", "une fashion"], shop: "Voir le drop", story: "Notre histoire", avail: "Drops réguliers · Attention à pas les louper", promo: "-20% sur TOUT du 15 au 29 novembre" },
-    bf: { body: "sur TOUT le site, du 15 au 29 novembre", cta: "Voir les pièces", close: "Fermer", code: "avec le code", copy: "Copier", copied: "Copié !" },
+      words: ["une baddie", "une star", "une icône", "une fashion"], shop: "Voir le drop", story: "Notre histoire", avail: "Drops réguliers · Attention à pas les louper" },
+    ui: { close: "Fermer", copy: "Copier", copied: "Copié !" },
+    holidays: { title: "Fermeture des fêtes", range: "20.12 » 04.01",
+      before: "Les commandes restent ouvertes jusqu'au 20 décembre 2026. La boutique sera ensuite fermée et reprendra son activité le 4 janvier 2027.",
+      closed: "La boutique est fermée pour les fêtes, mais les commandes restent ouvertes : nous continuons de les encaisser, et les expéditions reprendront à partir du 4 janvier 2027.",
+      ok: "C'est noté", cta: "Voir les pièces" },
     welcome: { band: "Première commande ? Profite de -10 %", bandShort: "-10 % 1re commande", bandCta: "Obtenir mon code", title: "Rejoins la team Lil'OG", sub: "sur ta première commande", body: "Les drops en avant-première, les pièces uniques avant tout le monde.", email: "Ton e-mail", placeholder: "ton@email.com", submit: "Débloquer mon code", sending: "Envoi…", invalid: "Cette adresse e-mail n'est pas valide.", error: "Oups, réessaie dans un instant.", consent: "En t'inscrivant, tu acceptes de recevoir les e-mails Lil'OG. Désinscription à tout moment.", privacy: "Politique de confidentialité", unlocked: "Code débloqué !", hint: "À saisir au paiement, sur ta première commande." },
     home: {
       scroll: "DÉFILER",
@@ -174,6 +187,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "Détails & entretien", detailsBody: "Suivez les indications de lavage présentes sur l'étiquette de chaque pièce. En l'absence d'étiquette, nous recommandons un lavage en cycle délicat ou à sec afin de préserver les matières.",
       shippingH: "Livraison & retours", shippingBody: "Livraison suivie depuis Paris. Les commandes sont expédiées sous 3 jours ouvrés. Chaque pièce étant unique, les retours sont acceptés sous 14 jours si non portée.",
       completeLook: "Complétez votre look",
+      shippingFrom: "Livraison dès 3,50 €",
     },
     cart: {
       title: "Votre panier", empty: "Ton panier est vide", emptyCta: "Continuer mes achats",
@@ -198,8 +212,12 @@ export const DICT: Record<LangCode, Dict> = {
     },
     foot: { selltous: "Véndenos", tagline: "Segunda mano desde el Y2K · París" },
     hero: { kicker: "Lil'OG · Vintage, Renacido", line: "Si estás aquí, es que eres...",
-      words: ["una baddie", "una estrella", "un icono", "una fashionista"], shop: "Ver el drop", story: "Nuestra historia", avail: "Drops regulares · Que no se te escapen", promo: "-20% en TODO del 15 al 29 de noviembre" },
-    bf: { body: "en TODA la tienda, del 15 al 29 de noviembre", cta: "Ver las piezas", close: "Cerrar", code: "con el código", copy: "Copiar", copied: "¡Copiado!" },
+      words: ["una baddie", "una estrella", "un icono", "una fashionista"], shop: "Ver el drop", story: "Nuestra historia", avail: "Drops regulares · Que no se te escapen" },
+    ui: { close: "Cerrar", copy: "Copiar", copied: "¡Copiado!" },
+    holidays: { title: "Cierre por fiestas", range: "20.12 » 04.01",
+      before: "Los pedidos siguen abiertos hasta el 20 de diciembre de 2026. Después, la tienda cerrará y retomará su actividad el 4 de enero de 2027.",
+      closed: "La tienda está cerrada por las fiestas, pero los pedidos siguen abiertos: seguimos cobrándolos y los envíos se reanudarán a partir del 4 de enero de 2027.",
+      ok: "Entendido", cta: "Ver las piezas" },
     welcome: { band: "¿Primer pedido? Disfruta de un -10 %", bandShort: "-10 % 1er pedido", bandCta: "Obtener mi código", title: "Únete al team Lil'OG", sub: "en tu primer pedido", body: "Los drops en primicia, las piezas únicas antes que nadie.", email: "Tu e-mail", placeholder: "tu@email.com", submit: "Desbloquear mi código", sending: "Enviando…", invalid: "Esta dirección de e-mail no es válida.", error: "Ups, inténtalo de nuevo en un momento.", consent: "Al suscribirte, aceptas recibir los e-mails de Lil'OG. Puedes darte de baja cuando quieras.", privacy: "Política de privacidad", unlocked: "¡Código desbloqueado!", hint: "Introdúcelo al pagar, en tu primer pedido." },
     home: {
       scroll: "DESLIZA",
@@ -229,6 +247,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "Detalles y cuidado", detailsBody: "Siga las instrucciones de lavado de la etiqueta de cada prenda. En ausencia de etiqueta, recomendamos un ciclo delicado o limpieza en seco para preservar los tejidos.",
       shippingH: "Envío y devoluciones", shippingBody: "Envío rastreado desde París. Los pedidos se envían en 3 días hábiles. Como cada pieza es única, se aceptan devoluciones en 14 días si no se ha usado.",
       completeLook: "Completa tu look",
+      shippingFrom: "Envío desde 3,50 €",
     },
     cart: {
       title: "Tu cesta", empty: "Tu cesta está vacía", emptyCta: "Seguir comprando",
@@ -253,8 +272,12 @@ export const DICT: Record<LangCode, Dict> = {
     },
     foot: { selltous: "Vendi a noi", tagline: "Seconda mano dal Y2K · Parigi" },
     hero: { kicker: "Lil'OG · Vintage, Rinato", line: "Se sei qui, è perché sei...",
-      words: ["una baddie", "una star", "un'icona", "una fashionista"], shop: "Vedi il drop", story: "La nostra storia", avail: "Drop regolari · Non perderteli", promo: "-20% su TUTTO dal 15 al 29 novembre" },
-    bf: { body: "su TUTTO il sito, dal 15 al 29 novembre", cta: "Vedi i capi", close: "Chiudi", code: "con il codice", copy: "Copia", copied: "Copiato!" },
+      words: ["una baddie", "una star", "un'icona", "una fashionista"], shop: "Vedi il drop", story: "La nostra storia", avail: "Drop regolari · Non perderteli" },
+    ui: { close: "Chiudi", copy: "Copia", copied: "Copiato!" },
+    holidays: { title: "Chiusura per le feste", range: "20.12 » 04.01",
+      before: "Gli ordini restano aperti fino al 20 dicembre 2026. Il negozio sarà poi chiuso e riprenderà l'attività il 4 gennaio 2027.",
+      closed: "Il negozio è chiuso per le feste, ma gli ordini restano aperti: continuiamo a incassarli e le spedizioni riprenderanno dal 4 gennaio 2027.",
+      ok: "Ho capito", cta: "Vedi i capi" },
     welcome: { band: "Primo ordine? Approfitta del -10%", bandShort: "-10% 1° ordine", bandCta: "Ottieni il mio codice", title: "Entra nel team Lil'OG", sub: "sul tuo primo ordine", body: "I drop in anteprima, i pezzi unici prima di tutti.", email: "La tua e-mail", placeholder: "tu@email.com", submit: "Sblocca il mio codice", sending: "Invio…", invalid: "Questo indirizzo e-mail non è valido.", error: "Ops, riprova tra un attimo.", consent: "Iscrivendoti, accetti di ricevere le e-mail di Lil'OG. Puoi annullare l'iscrizione in qualsiasi momento.", privacy: "Informativa sulla privacy", unlocked: "Codice sbloccato!", hint: "Inseriscilo al pagamento, sul tuo primo ordine." },
     home: {
       scroll: "SCORRI",
@@ -284,6 +307,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "Dettagli e cura", detailsBody: "Seguire le istruzioni di lavaggio sull'etichetta di ogni capo. In assenza di etichetta, consigliamo un ciclo delicato o il lavaggio a secco per preservare i tessuti.",
       shippingH: "Spedizione e resi", shippingBody: "Spedizione tracciata da Parigi. Gli ordini vengono spediti entro 3 giorni lavorativi. Essendo ogni pezzo unico, i resi sono accettati entro 14 giorni se non indossato.",
       completeLook: "Completa il tuo look",
+      shippingFrom: "Spedizione da 3,50 €",
     },
     cart: {
       title: "Il tuo carrello", empty: "Il tuo carrello è vuoto", emptyCta: "Continua lo shopping",
@@ -308,8 +332,12 @@ export const DICT: Record<LangCode, Dict> = {
     },
     foot: { selltous: "Verkauf an uns", tagline: "Pre-loved seit dem Y2K · Paris" },
     hero: { kicker: "Lil'OG · Vintage, Wiedergeboren", line: "Wenn du hier bist, bist du...",
-      words: ["eine Baddie", "ein Star", "eine Ikone", "eine Fashionista"], shop: "Zum Drop", story: "Unsere Geschichte", avail: "Regelmäßige Drops · Verpass sie nicht", promo: "-20% auf ALLES vom 15. bis 29. November" },
-    bf: { body: "auf ALLES, vom 15. bis 29. November", cta: "Zu den Teilen", close: "Schließen", code: "mit dem Code", copy: "Kopieren", copied: "Kopiert!" },
+      words: ["eine Baddie", "ein Star", "eine Ikone", "eine Fashionista"], shop: "Zum Drop", story: "Unsere Geschichte", avail: "Regelmäßige Drops · Verpass sie nicht" },
+    ui: { close: "Schließen", copy: "Kopieren", copied: "Kopiert!" },
+    holidays: { title: "Weihnachtspause", range: "20.12. » 04.01.",
+      before: "Bestellungen sind bis zum 20. Dezember 2026 möglich. Danach macht der Shop Pause und ist ab dem 4. Januar 2027 wieder für dich da.",
+      closed: "Der Shop macht Weihnachtspause, aber du kannst weiterhin bestellen: Wir nehmen Bestellungen und Zahlungen weiter an, der Versand startet wieder ab dem 4. Januar 2027.",
+      ok: "Alles klar", cta: "Zu den Teilen" },
     welcome: { band: "Erste Bestellung? Sichere dir -10 %", bandShort: "-10 % Erstbestellung", bandCta: "Code holen", title: "Werde Teil des Lil'OG-Teams", sub: "auf deine erste Bestellung", body: "Drops vor allen anderen, Unikate zuerst.", email: "Deine E-Mail", placeholder: "du@email.com", submit: "Code freischalten", sending: "Wird gesendet…", invalid: "Diese E-Mail-Adresse ist ungültig.", error: "Ups, versuch es gleich noch einmal.", consent: "Mit deiner Anmeldung stimmst du zu, E-Mails von Lil'OG zu erhalten. Abmeldung jederzeit möglich.", privacy: "Datenschutzerklärung", unlocked: "Code freigeschaltet!", hint: "Beim Bezahlen eingeben, für deine erste Bestellung." },
     home: {
       scroll: "SCROLLEN",
@@ -339,6 +367,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "Details & Pflege", detailsBody: "Bitte folgen Sie den Pflegehinweisen auf dem Etikett jedes Kleidungsstücks. Falls kein Etikett vorhanden ist, empfehlen wir einen Schonwaschgang oder chemische Reinigung, um die Materialien zu schonen.",
       shippingH: "Versand & Rückgabe", shippingBody: "Versand mit Sendungsverfolgung aus Paris. Bestellungen werden innerhalb von 3 Werktagen versandt. Da jedes Stück ein Einzelstück ist, sind Rückgaben innerhalb von 14 Tagen ungetragen möglich.",
       completeLook: "Vervollständige deinen Look",
+      shippingFrom: "Versand ab 3,50 €",
     },
     cart: {
       title: "Dein Warenkorb", empty: "Dein Warenkorb ist leer", emptyCta: "Weiter einkaufen",
@@ -363,8 +392,12 @@ export const DICT: Record<LangCode, Dict> = {
     },
     foot: { selltous: "Продать нам", tagline: "Секонд-хенд со времён Y2K · Париж" },
     hero: { kicker: "Lil'OG · Винтаж, Возрождённый", line: "Если ты здесь, значит, ты...",
-      words: ["бэдди", "звезда", "икона", "фэшионистка"], shop: "Смотреть дроп", story: "Наша история", avail: "Регулярные дропы · Не пропусти", promo: "-20% на ВСЁ с 15 по 29 ноября" },
-    bf: { body: "на ВСЁ, с 15 по 29 ноября", cta: "Смотреть вещи", close: "Закрыть", code: "по коду", copy: "Копировать", copied: "Скопировано!" },
+      words: ["бэдди", "звезда", "икона", "фэшионистка"], shop: "Смотреть дроп", story: "Наша история", avail: "Регулярные дропы · Не пропусти" },
+    ui: { close: "Закрыть", copy: "Копировать", copied: "Скопировано!" },
+    holidays: { title: "Праздничный перерыв", range: "20.12 » 04.01",
+      before: "Заказы принимаются до 20 декабря 2026 года. Затем магазин закроется и возобновит работу 4 января 2027 года.",
+      closed: "Магазин закрыт на праздники, но заказы по-прежнему принимаются: мы продолжаем принимать оплату, а отправка возобновится с 4 января 2027 года.",
+      ok: "Понятно", cta: "Смотреть вещи" },
     welcome: { band: "Первый заказ? Скидка -10 %", bandShort: "-10 % на 1-й заказ", bandCta: "Получить код", title: "Вступай в команду Lil'OG", sub: "на первый заказ", body: "Дропы раньше всех, уникальные вещи — первой.", email: "Твой e-mail", placeholder: "ty@email.com", submit: "Открыть мой код", sending: "Отправка…", invalid: "Этот адрес e-mail недействителен.", error: "Ой, попробуй ещё раз чуть позже.", consent: "Подписываясь, ты соглашаешься получать письма Lil'OG. Отписаться можно в любой момент.", privacy: "Политика конфиденциальности", unlocked: "Код открыт!", hint: "Введи его при оплате первого заказа." },
     home: {
       scroll: "ЛИСТАТЬ",
@@ -394,6 +427,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "Детали и уход", detailsBody: "Следуйте инструкциям по уходу на этикетке каждого изделия. При отсутствии этикетки рекомендуем деликатную стирку или химчистку для сохранения тканей.",
       shippingH: "Доставка и возврат", shippingBody: "Доставка с трек-номером из Парижа. Заказы отправляются в течение 3 рабочих дней. Поскольку каждая вещь единственная в своём роде, возврат принимается в течение 14 дней без следов носки.",
       completeLook: "Дополните образ",
+      shippingFrom: "Доставка от 3,50 €",
     },
     cart: {
       title: "Ваша корзина", empty: "Ваша корзина пуста", emptyCta: "Продолжить покупки",
@@ -418,8 +452,12 @@ export const DICT: Record<LangCode, Dict> = {
     },
     foot: { selltous: "卖给我们", tagline: "自 Y2K 起的二手好物 · 巴黎" },
     hero: { kicker: "Lil'OG · 复古，重生", line: "你在这里，说明你是……",
-      words: ["辣妹", "明星", "偶像", "时尚达人"], shop: "查看上新", story: "我们的故事", avail: "定期上新 · 千万别错过", promo: "11月15日至29日 全场 -20%" },
-    bf: { body: "11月15日至29日，全场商品", cta: "查看单品", close: "关闭", code: "优惠码", copy: "复制", copied: "已复制！" },
+      words: ["辣妹", "明星", "偶像", "时尚达人"], shop: "查看上新", story: "我们的故事", avail: "定期上新 · 千万别错过" },
+    ui: { close: "关闭", copy: "复制", copied: "已复制！" },
+    holidays: { title: "节日休店", range: "12.20 » 01.04",
+      before: "订单接收至2026年12月20日。此后店铺将暂停营业，并于2027年1月4日恢复营业。",
+      closed: "店铺节日期间暂停营业，但仍可下单：我们照常接单收款，发货将于2027年1月4日起恢复。",
+      ok: "知道了", cta: "查看单品" },
     welcome: { band: "首次下单？立享 9 折", bandShort: "首单 9 折", bandCta: "获取优惠码", title: "加入 Lil'OG 团队", sub: "首单专享", body: "抢先看上新，独一无二的单品先到先得。", email: "你的邮箱", placeholder: "you@email.com", submit: "解锁优惠码", sending: "发送中…", invalid: "邮箱地址无效。", error: "出错了，请稍后再试。", consent: "订阅即表示你同意接收 Lil'OG 的邮件，可随时退订。", privacy: "隐私政策", unlocked: "优惠码已解锁！", hint: "首单结账时输入即可。" },
     home: {
       scroll: "向下滚动",
@@ -449,6 +487,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "细节与保养", detailsBody: "请遵照每件商品标签上的洗涤说明。如无标签，建议选择轻柔洗涤或干洗，以保护面料。",
       shippingH: "配送与退货", shippingBody: "巴黎发货，可追踪物流。订单将在3个工作日内发出。由于每件单品独一无二，未穿着可在14天内退货。",
       completeLook: "搭配全look",
+      shippingFrom: "运费 3.50 € 起",
     },
     cart: {
       title: "购物袋", empty: "购物袋是空的", emptyCta: "继续购物",
@@ -473,8 +512,12 @@ export const DICT: Record<LangCode, Dict> = {
     },
     foot: { selltous: "買取", tagline: "Y2K以来の古着 · パリ" },
     hero: { kicker: "Lil'OG · ヴィンテージ、再生", line: "ここにいるってことは、あなたは…",
-      words: ["バディ", "スター", "アイコン", "ファッショニスタ"], shop: "ドロップを見る", story: "私たちの物語", avail: "定期ドロップ · お見逃しなく", promo: "11月15日〜29日 全品 -20%" },
-    bf: { body: "11月15日〜29日、全品対象", cta: "アイテムを見る", close: "閉じる", code: "クーポンコード", copy: "コピー", copied: "コピーしました！" },
+      words: ["バディ", "スター", "アイコン", "ファッショニスタ"], shop: "ドロップを見る", story: "私たちの物語", avail: "定期ドロップ · お見逃しなく" },
+    ui: { close: "閉じる", copy: "コピー", copied: "コピーしました！" },
+    holidays: { title: "年末年始休業", range: "12/20 » 1/4",
+      before: "ご注文は2026年12月20日まで受け付けております。その後ショップは休業し、2027年1月4日より営業を再開いたします。",
+      closed: "ショップは年末年始休業中ですが、ご注文は引き続き受け付けており、決済もこれまで通り行われます。発送は2027年1月4日より再開いたします。",
+      ok: "わかりました", cta: "アイテムを見る" },
     welcome: { band: "初めてのご注文？10%オフ", bandShort: "初回10%オフ", bandCta: "コードを受け取る", title: "Lil'OGチームに参加", sub: "初回注文限定", body: "新作をいち早く、一点ものを誰よりも先に。", email: "メールアドレス", placeholder: "you@email.com", submit: "コードを表示", sending: "送信中…", invalid: "メールアドレスが正しくありません。", error: "エラーが発生しました。少し待ってからお試しください。", consent: "登録すると、Lil'OGからのメール受信に同意したことになります。配信停止はいつでも可能です。", privacy: "プライバシーポリシー", unlocked: "コードが表示されました！", hint: "初回注文のお支払い時に入力してください。" },
     home: {
       scroll: "スクロール",
@@ -504,6 +547,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "詳細＆お手入れ", detailsBody: "各商品のタグに記載された洗濯表示に従ってください。タグがない場合は、素材を保護するためデリケートコースまたはドライクリーニングをお勧めします。",
       shippingH: "配送＆返品", shippingBody: "パリから追跡可能な配送。ご注文は3営業日以内に発送されます。一点物のため、未着用の場合14日以内の返品が可能です。",
       completeLook: "コーディネートを完成させる",
+      shippingFrom: "送料 3.50 €〜",
     },
     cart: {
       title: "カート", empty: "カートは空です", emptyCta: "ショッピングを続ける",
@@ -528,8 +572,12 @@ export const DICT: Record<LangCode, Dict> = {
     },
     foot: { selltous: "판매하기", tagline: "Y2K부터의 빈티지 · 파리" },
     hero: { kicker: "Lil'OG · 빈티지, 다시 태어나다", line: "여기 있다는 건, 넌...",
-      words: ["배디", "스타", "아이콘", "패셔니스타"], shop: "드롭 보기", story: "우리의 이야기", avail: "정기 드롭 · 놓치지 마", promo: "11월 15일~29일 전 상품 -20%" },
-    bf: { body: "11월 15일~29일, 전 상품", cta: "아이템 보기", close: "닫기", code: "할인 코드", copy: "복사", copied: "복사됨!" },
+      words: ["배디", "스타", "아이콘", "패셔니스타"], shop: "드롭 보기", story: "우리의 이야기", avail: "정기 드롭 · 놓치지 마" },
+    ui: { close: "닫기", copy: "복사", copied: "복사됨!" },
+    holidays: { title: "연말연시 휴무", range: "12.20 » 1.4",
+      before: "주문은 2026년 12월 20일까지 가능합니다. 이후 매장은 휴무에 들어가며 2027년 1월 4일에 영업을 재개합니다.",
+      closed: "매장은 연말연시 휴무 중이지만 주문은 계속 받습니다. 결제는 정상적으로 진행되며, 배송은 2027년 1월 4일부터 재개됩니다.",
+      ok: "확인", cta: "아이템 보기" },
     welcome: { band: "첫 주문이신가요? 10% 할인", bandShort: "첫 주문 10%", bandCta: "코드 받기", title: "Lil'OG 팀에 합류하기", sub: "첫 주문 한정", body: "새 드롭을 가장 먼저, 단 하나뿐인 아이템을 누구보다 빨리.", email: "이메일", placeholder: "you@email.com", submit: "코드 확인하기", sending: "전송 중…", invalid: "유효하지 않은 이메일 주소입니다.", error: "앗, 잠시 후 다시 시도해 주세요.", consent: "가입하면 Lil'OG 이메일 수신에 동의하게 됩니다. 언제든지 수신 거부할 수 있습니다.", privacy: "개인정보 처리방침", unlocked: "코드가 열렸어요!", hint: "첫 주문 결제 시 입력하세요." },
     home: {
       scroll: "스크롤",
@@ -559,6 +607,7 @@ export const DICT: Record<LangCode, Dict> = {
       detailsH: "상세 정보 & 관리", detailsBody: "각 상품의 라벨에 표시된 세탁 지침을 따르세요. 라벨이 없는 경우 소재 보호를 위해 섬세한 세탁 또는 드라이클리닝을 권장합니다.",
       shippingH: "배송 & 반품", shippingBody: "파리에서 추적 가능한 배송. 주문은 영업일 기준 3일 이내에 발송됩니다. 모든 제품이 단 하나뿐이므로, 미착용 상태로 14일 이내 반품이 가능합니다.",
       completeLook: "룩 완성하기",
+      shippingFrom: "배송비 3.50 €부터",
     },
     cart: {
       title: "장바구니", empty: "장바구니가 비어 있습니다", emptyCta: "쇼핑 계속하기",
