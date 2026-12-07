@@ -51,7 +51,7 @@ import type {
    ══════════════════════════════════════════════════════════════ */
 
 const DAY_MS = 86_400_000;
-const HOURLY_FIELDS = new Set(["ses", "product", "cart", "checkout"]);
+const HOURLY_FIELDS = new Set(["ses", "product", "cart", "checkout", "pv"]);
 const PAYMENT_ISSUES = new Set(["PENDING", "PARTIALLY_PAID", "VOIDED", "EXPIRED", "AUTHORIZED"]);
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -108,6 +108,16 @@ function trafficSeries(t: TrafficData, p: Period, field: string, prev: boolean):
   }
   const days = prev ? p.prevDays : p.days;
   return days.map((d, i) => dayValue(t, d, field, prev && i === days.length - 1 ? p.prevCutoffHour : 24));
+}
+
+/** Le jour coupé « à la même heure » de la période précédente a-t-il le
+    détail horaire de ce champ ? Les pages vues ne sont comptées heure par
+    heure que depuis le 7 déc. 2026 : sans ce détail, la comparaison
+    opposerait une journée entière à une journée entamée. */
+function cutDayComparable(t: TrafficData, p: Period, field: string): boolean {
+  if (p.prevCutoffHour >= 24 || p.prevDays.length === 0) return true;
+  const c: DayCounters = t.days.get(p.prevDays[p.prevDays.length - 1]) ?? {};
+  return !c[field] || Object.keys(c).some((k) => k.startsWith(`${field}@`));
 }
 
 /** La mesure existait-elle déjà sur la période précédente ? Sinon, pas de comparaison. */
@@ -338,6 +348,10 @@ export async function buildDashboard(period: Period, fresh = false): Promise<Das
     funnel = {
       status: "ok",
       data: {
+        pageViews: {
+          value: trafficTotal(traffic, period, "pv", false),
+          prev: comparable && cutDayComparable(traffic, period, "pv") ? trafficTotal(traffic, period, "pv", true) : null,
+        },
         steps: [
           { key: "sessions", label: "Visites", ...step("ses") },
           { key: "product", label: "Vues produit", ...step("product") },

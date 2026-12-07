@@ -2,6 +2,7 @@
 
 import { readConsent } from "@/lib/consent";
 import type { CartLine, ProductDetail } from "@/lib/shopify/types";
+import { isAdminPath } from "@/lib/admin-path";
 
 /* ══════════════════════════════════════════════════════════════
    ANALYTICS.SYS — événements e-commerce envoyés à Google Analytics 4
@@ -82,7 +83,7 @@ export function firstPartyEnabled(): boolean {
   if (typeof window === "undefined") return false;
   if (document.body?.dataset.fp !== "1") return false;
   if (navigator.webdriver) return false;
-  if (location.pathname.startsWith("/admin")) return false;
+  if (isAdminPath(location.pathname)) return false;
   return readConsent()?.analytics !== false;
 }
 

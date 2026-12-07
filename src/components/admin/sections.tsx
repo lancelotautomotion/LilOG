@@ -157,7 +157,19 @@ export function FunnelSection({ state, loading }: { state: SectionState<Funnel> 
     <Panel title="FUNNEL.EXE — Entonnoir de conversion" icon="🔻" state={state} loading={loading}>
       {(f) => {
         const top = f.steps[0]?.value ?? 0;
+        const perVisit = top ? f.pageViews.value / top : null;
         return (
+          <>
+          {/* L'unité des « Vues » de Google Analytics : chaque page ouverte
+              compte, là où une visite ne compte qu'une fois. */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border-2 border-[#e6e2f3] bg-[#f7f5fd] px-3 py-2">
+            <span className={`${MONO} text-[0.875rem] text-[#4a4566]`}>
+              <b className="text-[#1e1640]">Pages vues</b>{" "}
+              <span className={`${LCD} ml-1 text-[1.5rem] leading-none text-[#1e1640]`}>{fmtInt(f.pageViews.value)}</span>
+              {perVisit !== null && <span className="ml-2">· {fmtDec(perVisit)} par visite</span>}
+            </span>
+            <Delta value={f.pageViews.value} prev={f.pageViews.prev} size="sm" />
+          </div>
           <ol className="space-y-2.5">
             {f.steps.map((s, i) => {
               const before = i > 0 ? f.steps[i - 1].value : null;
@@ -200,6 +212,7 @@ export function FunnelSection({ state, loading }: { state: SectionState<Funnel> 
               );
             })}
           </ol>
+          </>
         );
       }}
     </Panel>

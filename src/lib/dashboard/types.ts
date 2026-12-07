@@ -59,6 +59,8 @@ export interface FunnelStep {
 
 export interface Funnel {
   steps: FunnelStep[];
+  /** Pages vues (chaque page ouverte compte), l'unité des « Vues » de Google Analytics. */
+  pageViews: { value: number; prev: number | null };
 }
 
 export interface Ratio {

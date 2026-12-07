@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Script from "next/script";
 import { useConsent } from "@/lib/consent";
 import { useHydrated } from "@/lib/stored";
+import { isAdminPath } from "@/lib/admin-path";
 
 /* ══════════════════════════════════════════════════════════════
    META_PIXEL.DLL — traceur publicitaire Facebook / Instagram
@@ -68,6 +69,9 @@ export function MetaPixel() {
   const granted = hydrated && consent?.marketing === true;
 
   const pathname = usePathname();
+  /* Le tableau de bord /admin n'est pas une page de la boutique : aucune
+     vue n'y est envoyée à Meta, et le pixel n'y est pas chargé. */
+  const onAdmin = isAdminPath(pathname);
 
   /* Volontairement sans useSearchParams : l'appeler ici, dans un
      composant du layout racine, basculerait tout le site en rendu
@@ -92,15 +96,19 @@ export function MetaPixel() {
       return;
     }
 
+    /* Sur /admin, on ne touche ni au drapeau ni au consentement : au
+       retour sur la boutique, tout reprend comme si de rien n'était. */
+    if (onAdmin) return;
+
     if (!bootstrapped.current) {
       bootstrapped.current = true;
       return;
     }
 
     fbq?.("track", "PageView");
-  }, [granted, pathname]);
+  }, [granted, pathname, onAdmin]);
 
-  if (!PIXEL_ID || !granted) return null;
+  if (!PIXEL_ID || !granted || onAdmin) return null;
 
   return (
     <Script id="meta-pixel" strategy="afterInteractive">

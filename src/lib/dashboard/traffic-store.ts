@@ -90,6 +90,7 @@ end
 local val = tonumber(ARGV[9]) or 0
 if ev == 'pv' then
   redis.call('HINCRBY', KEYS[2], 'pv', 1)
+  redis.call('HINCRBY', KEYS[2], 'pv@' .. hr, 1)
 elseif ev == 'vi' then
   redis.call('HINCRBY', KEYS[2], 'vi', 1)
   stage('product')

@@ -1,6 +1,9 @@
 "use client";
 
+import { useLayoutEffect } from "react";
+import { usePathname } from "next/navigation";
 import { GoogleAnalytics } from "@next/third-parties/google";
+import { isAdminPath } from "@/lib/admin-path";
 import { useConsent } from "@/lib/consent";
 import { useHydrated } from "@/lib/stored";
 
@@ -22,9 +25,23 @@ import { useHydrated } from "@/lib/stored";
    déjà accepté : on attend le montage pour ne pas charger puis
    décharger le script.
    ══════════════════════════════════════════════════════════════ */
+/* ── Pas de mesure sur /admin ─────────────────────────────────────────
+   Le tableau de bord n'est pas une page de la boutique : le compter
+   gonflait les « Vues » de Google Analytics de chaque consultation de
+   l'admin. Arrivé directement sur /admin, gtag n'est jamais chargé.
+   Arrivé depuis la boutique, où il tourne déjà, il ne peut plus être
+   déchargé : le drapeau officiel `ga-disable-<ID>` lui interdit alors
+   d'envoyer quoi que ce soit, puis le rend au retour sur la boutique.
+   Posé en layout effect, avant que gtag ne traite le changement d'URL. */
 export function ConsentGatedAnalytics({ gaId }: { gaId: string }) {
   const hydrated = useHydrated();
   const consent = useConsent();
-  if (!hydrated || consent?.analytics !== true) return null;
+  const onAdmin = isAdminPath(usePathname());
+
+  useLayoutEffect(() => {
+    (window as unknown as Record<string, unknown>)[`ga-disable-${gaId}`] = onAdmin;
+  }, [gaId, onAdmin]);
+
+  if (!hydrated || consent?.analytics !== true || onAdmin) return null;
   return <GoogleAnalytics gaId={gaId} />;
 }
