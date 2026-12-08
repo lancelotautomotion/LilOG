@@ -296,11 +296,9 @@ const SIZE_KEYS = [
 
 const VARIANTS_READ = 10;
 
-const productsQuery = (withInventory: boolean) => (first: number) => /* GraphQL */ `
-  query DashProducts($after: String) {
-    products(first: ${first}, after: $after, sortKey: CREATED_AT, reverse: true) {
-      pageInfo { hasNextPage endCursor }
-      nodes {
+/* Champs lus pour chaque fiche, partagés par la lecture du catalogue
+   entier et celle d'une seule fiche : une pièce a la même forme partout. */
+const productFields = (withInventory: boolean) => /* GraphQL */ `
         id
         handle
         title
@@ -328,7 +326,21 @@ const productsQuery = (withInventory: boolean) => (first: number) => /* GraphQL 
             ${withInventory ? "inventoryQuantity inventoryItem { tracked unitCost { amount } }" : ""}
           }
         }
+`;
+
+const productsQuery = (withInventory: boolean) => (first: number) => /* GraphQL */ `
+  query DashProducts($after: String) {
+    products(first: ${first}, after: $after, sortKey: CREATED_AT, reverse: true) {
+      pageInfo { hasNextPage endCursor }
+      nodes {${productFields(withInventory)}
       }
+    }
+  }
+`;
+
+const productQuery = (withInventory: boolean) => /* GraphQL */ `
+  query DashProduct($id: ID!) {
+    product(id: $id) {${productFields(withInventory)}
     }
   }
 `;
@@ -429,98 +441,132 @@ export interface CatalogueRead {
 export function fetchCatalogue(fresh = false): Promise<CatalogueRead> {
   return cached("catalogue", 10 * 60_000, fresh, async () => {
     const { nodes, truncated, costs } = await readCatalogue();
-
-    const raw = nodes.map((p) => ({
-      p,
-      metas: SIZE_KEYS.map((_, i) => parseMetafieldValue(p[`size${i as 0 | 1 | 2 | 3}`]?.value)),
-    }));
-    const gids = [...new Set(raw.flatMap((r) => r.metas.flatMap((m) => m.gids)))];
-
-    let labels: Map<string, string> | null = new Map();
-    let fallback: Map<string, string[]> | null = null;
-    let sizeNotice: string | null = null;
-    if (gids.length > 0) {
-      try {
-        labels = await readSizeLabels(gids);
-      } catch (err) {
-        labels = null;
-        sizeNotice =
-          err instanceof ShopifyDataError && err.kind === "scope"
-            ? "Tailles lues sur la vitrine : ajouter la portée read_metaobjects à l'appli Shopify pour lire aussi celles des brouillons."
-            : "Libellés de taille Shopify indisponibles : tailles lues sur la vitrine, brouillons sans taille.";
-        fallback = await storefrontSizes().catch(() => null);
-        if (!fallback) sizeNotice = "Tailles indisponibles : ni l'Admin Shopify ni la vitrine n'ont répondu.";
-      }
-    }
-
-    const products = raw.map(({ p, metas }): CatalogueProduct => {
-      let unreadable = false;
-      const metaLists = metas.map((m) => {
-        if (!labels) return m.texts;
-        const resolved = m.gids.map((g) => labels.get(g)).filter((v): v is string => Boolean(v));
-        if (resolved.length < m.gids.length) unreadable = true;
-        return [...m.texts, ...resolved];
-      });
-      if (!labels && metas.some((m) => m.gids.length > 0)) {
-        const shown = fallback?.get(p.handle);
-        if (shown) metaLists.unshift(shown);
-        else unreadable = true;
-      }
-      const resolved = resolveSizes({
-        metaLists,
-        options: (p.options ?? []).map((o) => ({ name: o.name, values: o.values ?? [] })),
-      });
-      if (resolved.sizes.length > 0 || resolved.oneSize) unreadable = false;
-
-      const single = p.variants.nodes.length === 1 && !p.variants.pageInfo.hasNextPage;
-      const variants = p.variants.nodes.map((v) => {
-        const cost = v.inventoryItem?.unitCost ? Number(v.inventoryItem.unitCost.amount) : NaN;
-        const price = Number(v.price);
-        const tracked = v.inventoryItem ? (v.inventoryItem.tracked ?? null) : single ? p.tracksInventory : null;
-        const quantity =
-          typeof v.inventoryQuantity === "number"
-            ? v.inventoryQuantity
-            : single && p.tracksInventory
-              ? p.totalInventory
-              : null;
-        return {
-          id: v.id,
-          title: v.title,
-          sku: v.sku || null,
-          price: Number.isFinite(price) ? price : null,
-          quantity,
-          tracked,
-          size: variantSize(v.selectedOptions ?? [], resolved),
-          cost: Number.isFinite(cost) && cost > 0 ? cost : null,
-        };
-      });
-      const prices = variants.map((v) => v.price).filter((n): n is number => n !== null);
-
-      return {
-        id: p.id,
-        handle: p.handle,
-        title: p.title,
-        status: p.status,
-        createdAt: Date.parse(p.createdAt),
-        publishedAt: p.publishedAt ? Date.parse(p.publishedAt) : null,
-        productType: p.productType,
-        vendor: p.vendor ?? "",
-        tags: p.tags,
-        image: p.featuredMedia?.preview?.image?.url ?? null,
-        price: prices.length ? Math.min(...prices) : null,
-        totalInventory: p.totalInventory,
-        tracksInventory: p.tracksInventory,
-        giftCard: p.isGiftCard,
-        collections: p.collections.nodes.map((c) => c.handle),
-        moreVariants: p.variants.pageInfo.hasNextPage,
-        sizes: resolved.sizes,
-        oneSize: resolved.oneSize,
-        sizeUnreadable: unreadable,
-        variants,
-      };
-    });
+    const { products, sizeNotice } = await toCatalogue(nodes);
     return { products, truncated, costs, sizeNotice };
   });
+}
+
+/**
+ * Une seule fiche, par son identifiant numérique : pour la page d'une
+ * pièce, sans relire tout le catalogue quand il n'est pas en cache.
+ * Null si la fiche n'existe pas.
+ */
+export function fetchProduct(id: string, fresh = false): Promise<{ product: CatalogueProduct | null; costs: boolean }> {
+  if (!/^\d{1,20}$/.test(id)) return Promise.resolve({ product: null, costs: false });
+  return cached(`product:${id}`, 60_000, fresh, async () => {
+    const vars = { id: `gid://shopify/Product/${id}` };
+    let node: RawProduct | null;
+    let costs = true;
+    try {
+      node = (await read<{ product: RawProduct | null }>(productQuery(true), vars)).product;
+    } catch (err) {
+      const e = explain(err);
+      if (e.kind !== "scope") throw e;
+      costs = false;
+      try {
+        node = (await read<{ product: RawProduct | null }>(productQuery(false), vars)).product;
+      } catch (err2) {
+        throw explain(err2);
+      }
+    }
+    if (!node) return { product: null, costs };
+    const { products } = await toCatalogue([node]);
+    return { product: products[0] ?? null, costs };
+  });
+}
+
+/** Fiches brutes → forme commune, tailles résolues (libellés de metaobjects compris). */
+async function toCatalogue(nodes: RawProduct[]): Promise<{ products: CatalogueProduct[]; sizeNotice: string | null }> {
+  const raw = nodes.map((p) => ({
+    p,
+    metas: SIZE_KEYS.map((_, i) => parseMetafieldValue(p[`size${i as 0 | 1 | 2 | 3}`]?.value)),
+  }));
+  const gids = [...new Set(raw.flatMap((r) => r.metas.flatMap((m) => m.gids)))];
+
+  let labels: Map<string, string> | null = new Map();
+  let fallback: Map<string, string[]> | null = null;
+  let sizeNotice: string | null = null;
+  if (gids.length > 0) {
+    try {
+      labels = await readSizeLabels(gids);
+    } catch (err) {
+      labels = null;
+      sizeNotice =
+        err instanceof ShopifyDataError && err.kind === "scope"
+          ? "Tailles lues sur la vitrine : ajouter la portée read_metaobjects à l'appli Shopify pour lire aussi celles des brouillons."
+          : "Libellés de taille Shopify indisponibles : tailles lues sur la vitrine, brouillons sans taille.";
+      fallback = await storefrontSizes().catch(() => null);
+      if (!fallback) sizeNotice = "Tailles indisponibles : ni l'Admin Shopify ni la vitrine n'ont répondu.";
+    }
+  }
+
+  const products = raw.map(({ p, metas }): CatalogueProduct => {
+    let unreadable = false;
+    const metaLists = metas.map((m) => {
+      if (!labels) return m.texts;
+      const resolved = m.gids.map((g) => labels.get(g)).filter((v): v is string => Boolean(v));
+      if (resolved.length < m.gids.length) unreadable = true;
+      return [...m.texts, ...resolved];
+    });
+    if (!labels && metas.some((m) => m.gids.length > 0)) {
+      const shown = fallback?.get(p.handle);
+      if (shown) metaLists.unshift(shown);
+      else unreadable = true;
+    }
+    const resolved = resolveSizes({
+      metaLists,
+      options: (p.options ?? []).map((o) => ({ name: o.name, values: o.values ?? [] })),
+    });
+    if (resolved.sizes.length > 0 || resolved.oneSize) unreadable = false;
+
+    const single = p.variants.nodes.length === 1 && !p.variants.pageInfo.hasNextPage;
+    const variants = p.variants.nodes.map((v) => {
+      const cost = v.inventoryItem?.unitCost ? Number(v.inventoryItem.unitCost.amount) : NaN;
+      const price = Number(v.price);
+      const tracked = v.inventoryItem ? (v.inventoryItem.tracked ?? null) : single ? p.tracksInventory : null;
+      const quantity =
+        typeof v.inventoryQuantity === "number"
+          ? v.inventoryQuantity
+          : single && p.tracksInventory
+            ? p.totalInventory
+            : null;
+      return {
+        id: v.id,
+        title: v.title,
+        sku: v.sku || null,
+        price: Number.isFinite(price) ? price : null,
+        quantity,
+        tracked,
+        size: variantSize(v.selectedOptions ?? [], resolved),
+        cost: Number.isFinite(cost) && cost > 0 ? cost : null,
+      };
+    });
+    const prices = variants.map((v) => v.price).filter((n): n is number => n !== null);
+
+    return {
+      id: p.id,
+      handle: p.handle,
+      title: p.title,
+      status: p.status,
+      createdAt: Date.parse(p.createdAt),
+      publishedAt: p.publishedAt ? Date.parse(p.publishedAt) : null,
+      productType: p.productType,
+      vendor: p.vendor ?? "",
+      tags: p.tags,
+      image: p.featuredMedia?.preview?.image?.url ?? null,
+      price: prices.length ? Math.min(...prices) : null,
+      totalInventory: p.totalInventory,
+      tracksInventory: p.tracksInventory,
+      giftCard: p.isGiftCard,
+      collections: p.collections.nodes.map((c) => c.handle),
+      moreVariants: p.variants.pageInfo.hasNextPage,
+      sizes: resolved.sizes,
+      oneSize: resolved.oneSize,
+      sizeUnreadable: unreadable,
+      variants,
+    };
+  });
+  return { products, sizeNotice };
 }
 
 /* ── Paniers abandonnés au paiement ───────────────────────────────────── */

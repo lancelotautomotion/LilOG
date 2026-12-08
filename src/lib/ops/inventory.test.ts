@@ -127,10 +127,14 @@ describe("stockLines", () => {
     expect(lines[3].quantity).toBeNull();
   });
 
-  it("ne suppose jamais un coût : 0 ou absent restent inconnus", () => {
+  it("ne suppose jamais un coût : absent reste inconnu, zéro saisi reste zéro", () => {
     const p = product({}, [variant({ cost: 12 })]);
-    const [line] = stockLines([p], { now: NOW, costOf: () => 0 });
+    const [line] = stockLines([p], { now: NOW, costOf: () => null });
     expect(line.cost).toBeNull();
+    const [free] = stockLines([p], { now: NOW, costOf: () => 0 });
+    expect(free.cost).toBe(0);
+    const [bad] = stockLines([p], { now: NOW, costOf: () => -1 });
+    expect(bad.cost).toBeNull();
     const [line2] = stockLines([p], { now: NOW, costOf: () => 8.5 });
     expect(line2.cost).toBe(8.5);
     /* Le coût Shopify n'est pas une source : seul costOf compte. */

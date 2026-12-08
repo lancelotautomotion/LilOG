@@ -35,3 +35,13 @@ export async function adminPageContext(): Promise<{ state: AdminState; email: st
   if (!isAdminToken(token)) return { state: "forbidden", email: "" };
   return { state: "admin", email: typeof token.email === "string" ? token.email : "" };
 }
+
+/**
+ * Pour les Server Actions de la console : l'adresse de l'admin si la
+ * session en cours y donne droit, sinon null. Une Server Action est un
+ * endpoint public ; elle appelle ceci avant toute lecture ou écriture.
+ */
+export async function adminEmail(): Promise<string | null> {
+  const { state, email } = await adminPageContext();
+  return state === "admin" && email ? email : null;
+}

@@ -1,10 +1,12 @@
 "use client";
 
 import { useDeferredValue, useMemo, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LCD, MONO, PINK } from "@/components/y2k/kit";
 import { ConsoleShell } from "@/components/admin/console-shell";
 import { CockpitTile } from "@/components/admin/overview-view";
+import { CostField, SaveBar, useCostDrafts, type CostDrafts } from "@/components/admin/cost-entry";
 import { Notices, SyncStatus } from "@/components/admin/period-bar";
 import {
   BAD,
@@ -38,7 +40,7 @@ import {
   SORT_LABELS,
   STATE_FILTERS,
   STATE_LABELS,
-  matchesState,
+  listLines,
   scopeLines,
   sortLines,
   stockFilterQuery,
@@ -51,7 +53,8 @@ import {
    Trois étages, du plus synthétique au plus détaillé :
    1. les chiffres du stock (pièces, valeurs, coûts manquants) ;
    2. la matrice rayon × taille, cliquable ;
-   3. l'inventaire pièce par pièce, filtré, avec ses liens.
+   3. l'inventaire pièce par pièce, filtré, avec ses liens, où se
+      saisissent les coûts d'achat (mode « saisie », en série).
    Tous les chiffres suivent les filtres de rayon, de taille et de
    recherche, calculés par les mêmes fonctions que le serveur.
    ══════════════════════════════════════════════════════════════ */
@@ -311,6 +314,9 @@ function StateBadge({ state }: { state: StockLine["state"] }) {
 function Links({ l, adminBase }: { l: StockLine; adminBase: string | null }) {
   return (
     <span className={`${MONO} flex flex-wrap gap-x-3 gap-y-1 text-[0.8125rem] font-bold text-[#5b2fb8]`}>
+      <Link href={`/admin/stock/${l.productId}`} className="hover:underline" title="Coûts et historique de la pièce">
+        détail
+      </Link>
       {l.state !== "draft" && (
         <a href={`/products/${l.handle}`} target="_blank" rel="noopener noreferrer" className="hover:underline">
           site ↗
@@ -340,11 +346,36 @@ function SizeText({ size }: { size: string | null }) {
   );
 }
 
+function CostCell({ l, currency, drafts }: { l: StockLine; currency: string; drafts: CostDrafts | null }) {
+  if (drafts) {
+    return (
+      <CostField
+        target={{ variantId: l.variantId, productId: l.productId, current: l.cost }}
+        drafts={drafts}
+        label={`Coût d'achat : ${l.title}${l.variant ? ` (${l.variant})` : ""}`}
+        currency={currency}
+      />
+    );
+  }
+  return l.cost === null ? <span style={{ color: BAD }}>inconnu</span> : <>{fmtMoney(l.cost, currency, true)}</>;
+}
+
 function money(v: number | null, currency: string) {
   return v === null ? <span className="text-[#9a95b3]">—</span> : fmtMoney(v, currency, true);
 }
 
-function Inventory({ rows, currency, adminBase }: { rows: StockLine[]; currency: string; adminBase: string | null }) {
+function Inventory({
+  rows,
+  currency,
+  adminBase,
+  drafts,
+}: {
+  rows: StockLine[];
+  currency: string;
+  adminBase: string | null;
+  /** Présent en mode saisie : la colonne Coût devient un champ. */
+  drafts: CostDrafts | null;
+}) {
   const [shown, setShown] = useState(PAGE);
   const visible = rows.slice(0, shown);
   if (rows.length === 0) {
@@ -368,7 +399,7 @@ function Inventory({ rows, currency, adminBase }: { rows: StockLine[]; currency:
               <p className={`${MONO} text-[0.875rem] text-[#1e1640]`}>
                 {money(l.price, currency)}
                 <span className="text-[#6b6785]"> · coût </span>
-                {l.cost === null ? <span style={{ color: BAD }}>inconnu</span> : money(l.cost, currency)}
+                <CostCell l={l} currency={currency} drafts={drafts} />
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <StateBadge state={l.state} />
@@ -444,7 +475,7 @@ function Inventory({ rows, currency, adminBase }: { rows: StockLine[]; currency:
                   </td>
                   <td className="px-2 py-1.5 text-right whitespace-nowrap tabular-nums">{money(l.price, currency)}</td>
                   <td className="px-2 py-1.5 text-right whitespace-nowrap tabular-nums">
-                    {l.cost === null ? <span style={{ color: BAD }}>inconnu</span> : money(l.cost, currency)}
+                    <CostCell l={l} currency={currency} drafts={drafts} />
                   </td>
                   <td className="px-2 py-1.5 text-right whitespace-nowrap tabular-nums">
                     {margin === null ? (
@@ -507,6 +538,14 @@ function FilterBar({
             {STATE_LABELS[s]} <span className="opacity-70">{fmtInt(counts[s] ?? 0)}</span>
           </PlasticButton>
         ))}
+        <PlasticButton
+          active={filter.cost === "missing"}
+          aria-pressed={filter.cost === "missing"}
+          onClick={() => update({ cost: filter.cost === "missing" ? "all" : "missing" })}
+          title="Ne montrer que les pièces sans coût d'achat"
+        >
+          Coût inconnu seulement
+        </PlasticButton>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="stock-cat">
@@ -586,6 +625,9 @@ export function StockView({ email, initial }: { email: string; initial: StockFil
   const currency = p?.currency ?? "EUR";
   const { filter, update } = useStockFilter(initial);
   const q = useDeferredValue(filter.q);
+  const [editing, setEditing] = useState(false);
+  const drafts = useCostDrafts(res.refresh);
+  const canEdit = p?.status === "ok" && p.costEntry;
 
   const lines = useMemo(() => p?.lines ?? [], [p]);
   /* Recherche seule : la matrice montre tous les rayons et toutes les tailles. */
@@ -607,11 +649,8 @@ export function StockView({ email, initial }: { email: string; initial: StockFil
   }, [scoped]);
   const rows = useMemo(
     () =>
-      sortLines(
-        scoped.filter((l) => matchesState(l.state, filter.state)),
-        filter.sort,
-      ),
-    [scoped, filter.state, filter.sort],
+      sortLines(listLines(scoped, { state: filter.state, cost: filter.cost }), filter.sort),
+    [scoped, filter.state, filter.cost, filter.sort],
   );
   const missingSize = useMemo(
     () =>
@@ -622,9 +661,19 @@ export function StockView({ email, initial }: { email: string; initial: StockFil
   );
   const all = useMemo(() => summarize(searched), [searched]);
 
+  const toInventory = () => document.getElementById("inventaire")?.scrollIntoView({ behavior: "smooth", block: "start" });
   const pick = (cat: string | null, size: string | null) => {
     update({ cat, size, state: "stock" });
-    document.getElementById("inventaire")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    toInventory();
+  };
+  const startEntry = () => {
+    update({ state: "stock", cost: "missing" });
+    setEditing(true);
+    toInventory();
+  };
+  const stopEntry = () => {
+    setEditing(false);
+    drafts.reset();
   };
 
   return (
@@ -676,6 +725,14 @@ export function StockView({ email, initial }: { email: string; initial: StockFil
 
           {p && (
             <div className="flex flex-wrap gap-2" aria-label="Points d'attention">
+              {canEdit && (
+                <Signal
+                  count={all.missingCostPieces}
+                  label="coût(s) d'achat à saisir"
+                  active={editing && filter.cost === "missing"}
+                  onClick={startEntry}
+                />
+              )}
               <Signal
                 count={missingSize}
                 label="pièce(s) sans taille"
@@ -716,17 +773,34 @@ export function StockView({ email, initial }: { email: string; initial: StockFil
               {(data) => (
                 <>
                   <FilterBar filter={filter} update={update} sizes={sizeOptions} counts={counts} />
-                  <p className={`${MONO} pb-2 text-[0.8125rem] text-[#6b6785]`}>
-                    {fmtInt(data.length)} ligne{data.length > 1 ? "s" : ""} · une par variante
-                    {filter.state === "untracked" &&
-                      " · Shopify ne suit pas la quantité de ces fiches : elle reste inconnue"}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+                    <p className={`${MONO} text-[0.8125rem] text-[#6b6785]`}>
+                      {fmtInt(data.length)} ligne{data.length > 1 ? "s" : ""} · une par variante
+                      {filter.state === "untracked" &&
+                        " · Shopify ne suit pas la quantité de ces fiches : elle reste inconnue"}
+                    </p>
+                    <PlasticButton
+                      active={editing}
+                      aria-pressed={editing}
+                      onClick={editing ? stopEntry : () => setEditing(true)}
+                      disabled={!canEdit}
+                      title={
+                        canEdit
+                          ? "La colonne Coût devient un champ de saisie"
+                          : "Saisie indisponible : base interne non configurée ou injoignable"
+                      }
+                    >
+                      {editing ? "✓ Fin de la saisie" : "✎ Saisir des coûts"}
+                    </PlasticButton>
+                  </div>
                   <Inventory
                     key={`${stockFilterQuery(filter)}|${q}`}
                     rows={data}
                     currency={currency}
                     adminBase={p?.adminBase ?? null}
+                    drafts={editing && canEdit ? drafts : null}
                   />
+                  {editing && canEdit && <SaveBar drafts={drafts} onClose={stopEntry} />}
                 </>
               )}
             </Panel>

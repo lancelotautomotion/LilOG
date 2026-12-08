@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StockLine } from "./inventory";
 import {
   DEFAULT_FILTER,
+  listLines,
   matchesQuery,
   parseStockFilter,
   scopeLines,
@@ -39,6 +40,7 @@ describe("parseStockFilter", () => {
       state: "draft",
       q: " levis ",
       sort: "old",
+      cost: "missing",
     });
     expect(f).toEqual({
       cat: "tops",
@@ -46,6 +48,7 @@ describe("parseStockFilter", () => {
       state: "draft",
       q: "levis",
       sort: "old",
+      cost: "missing",
     });
     expect(parseStockFilter(Object.fromEntries(new URLSearchParams(stockFilterQuery(f))))).toEqual(f);
   });
@@ -86,5 +89,14 @@ describe("recherche et tri", () => {
     expect(sortLines(ls, "new").map((l) => l.title)).toEqual(["b", "a"]);
     expect(sortLines(ls, "old").map((l) => l.title)).toEqual(["a", "b"]);
     expect(sortLines(ls, "price-desc").map((l) => l.title)).toEqual(["b", "a"]);
+  });
+});
+
+describe("liste détaillée", () => {
+  it("filtre par disponibilité et coût manquant", () => {
+    const ls = [line({ cost: 5 }), line({}), line({ state: "sold", quantity: 0 })];
+    expect(listLines(ls, { state: "stock", cost: "missing" })).toHaveLength(1);
+    expect(listLines(ls, { state: "all", cost: "missing" })).toHaveLength(2);
+    expect(listLines(ls, { state: "stock", cost: "all" })).toHaveLength(2);
   });
 });

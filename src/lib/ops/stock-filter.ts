@@ -37,6 +37,8 @@ export interface StockFilter {
   state: StateFilter;
   q: string;
   sort: StockSort;
+  /** `missing` : seulement les pièces sans coût d'achat. */
+  cost: "all" | "missing";
 }
 
 export const DEFAULT_FILTER: StockFilter = {
@@ -45,6 +47,7 @@ export const DEFAULT_FILTER: StockFilter = {
   state: "stock",
   q: "",
   sort: "new",
+  cost: "all",
 };
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -61,6 +64,7 @@ export function parseStockFilter(sp: Record<string, string | string[] | undefine
     state: (STATE_FILTERS as readonly string[]).includes(state ?? "") ? (state as StateFilter) : "stock",
     q: q.slice(0, 60),
     sort: (SORTS as readonly string[]).includes(sort ?? "") ? (sort as StockSort) : "new",
+    cost: one(sp.cost) === "missing" ? "missing" : "all",
   };
 }
 
@@ -71,6 +75,7 @@ export function stockFilterQuery(f: StockFilter): string {
   if (f.state !== DEFAULT_FILTER.state) p.set("state", f.state);
   if (f.q) p.set("q", f.q);
   if (f.sort !== DEFAULT_FILTER.sort) p.set("sort", f.sort);
+  if (f.cost !== DEFAULT_FILTER.cost) p.set("cost", f.cost);
   return p.toString();
 }
 
@@ -93,6 +98,11 @@ export function scopeLines(lines: readonly StockLine[], f: Pick<StockFilter, "ca
 
 export function matchesState(state: StockState, f: StateFilter): boolean {
   return f === "all" || state === f;
+}
+
+/** Disponibilité et coût : ce qui borne la liste détaillée, pas les chiffres. */
+export function listLines(lines: readonly StockLine[], f: Pick<StockFilter, "state" | "cost">): StockLine[] {
+  return lines.filter((l) => matchesState(l.state, f.state) && (f.cost === "all" || l.cost === null));
 }
 
 export function sortLines(lines: readonly StockLine[], sort: StockSort): StockLine[] {

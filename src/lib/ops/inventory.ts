@@ -65,7 +65,8 @@ export interface StockLine {
 
 export interface StockOptions {
   now: number;
-  /** Coût d'achat unitaire d'une variante (identifiant numérique), ou null. */
+  /** Coût d'achat unitaire saisi d'une variante (identifiant numérique), ou null
+   *  s'il n'a jamais été saisi. Zéro n'arrive que saisi tel quel (pièce offerte). */
   costOf?: (variantId: string, productId: string) => number | null;
 }
 
@@ -108,7 +109,7 @@ export function stockLines(products: CatalogueProduct[], { now, costOf }: StockO
         state,
         quantity: v.tracked === true ? v.quantity : null,
         price: v.price,
-        cost: cost !== null && Number.isFinite(cost) && cost > 0 ? cost : null,
+        cost: cost !== null && Number.isFinite(cost) && cost >= 0 ? cost : null,
         ageDays,
         createdAt: p.createdAt,
       });
