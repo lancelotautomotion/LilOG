@@ -291,7 +291,7 @@ export function CartSection({ state, loading, currency }: { state: SectionState<
                     {c.abandoned.recovered > 1 ? "s" : ""}
                   </p>
                   <p className={`${MONO} mt-1 text-[0.8125rem] text-[#6b6785]`}>
-                    À relancer : Shopify admin → Commandes → Paniers abandonnés.
+                    À relancer : Shopify admin → Commandes → Paiements abandonnés (adresse, articles, lien de relance).
                   </p>
                 </>
               ) : (
