@@ -42,7 +42,7 @@ export interface Kpis {
   /** Commandes / sessions. Null sans mesure first-party. */
   conversion: Metric | null;
   sessions: Metric | null;
-  /** Marge brute estimée, null si aucun coût n'est renseigné dans Shopify. */
+  /** Marge brute réalisée (moteur Finance), null tant qu'aucun coût d'achat n'est saisi dans la console. */
   margin: (Metric & { coverage: number }) | null;
   /** Encaissé net (paiements − remboursements), toujours disponible. */
   netPayment: Metric;

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { connectTo, migrate, type Sql } from "./client";
-import { costHistory, currentCosts, recordCosts } from "./costs";
+import { costEvents, costHistory, currentCosts, recordCosts } from "./costs";
+import { createLot, listLots, LotConflictError } from "./lots";
 import { MIGRATIONS } from "./migrations";
 
 /* Tests contre un vrai Postgres, lancés seulement si TEST_DATABASE_URL
@@ -59,5 +60,43 @@ describe.skipIf(!url)("base interne (Postgres réel)", () => {
     await expect(
       sql`insert into cost_entries (variant_id, product_id, unit_cost_cents, recorded_by) values ('gid', '1', 5, 'x')`,
     ).rejects.toThrow();
+  });
+
+  it("crée un lot : pièces rattachées et coûts saisis, en une fois", async () => {
+    const lot = {
+      label: "Friperie Lyon",
+      supplier: "Dépôt",
+      purchasedOn: "2026-11-02",
+      totalCents: 3000,
+      feesCents: 100,
+      allocation: "equal" as const,
+      note: null,
+      items: [
+        { variantId: "2", productId: "100", priceCents: 0 },
+        { variantId: "7", productId: "200", priceCents: 0 },
+      ],
+    };
+    const parts = new Map([
+      ["2", 1550],
+      ["7", 1550],
+    ]);
+    const id = await createLot(sql, lot, parts, "a@x.fr");
+
+    const lots = await listLots(sql);
+    expect(lots).toHaveLength(1);
+    expect(lots[0]).toMatchObject({ id, label: "Friperie Lyon", purchasedOn: "2026-11-02", totalCents: 3000 });
+    expect(lots[0].items.map((i) => i.variantId).sort()).toEqual(["2", "7"]);
+
+    const current = await currentCosts(sql);
+    expect(current.get("2")?.cents).toBe(1550);
+    expect(current.get("7")?.cents).toBe(1550);
+    const events = await costEvents(sql);
+    expect(events.get("2")?.map((e) => e.reason)).toEqual(["saisie", "lot"]);
+
+    /* Une pièce déjà dans un lot ne peut pas entrer dans un second, et
+       rien n'est écrit. */
+    await expect(createLot(sql, { ...lot, label: "Doublon" }, parts, "a@x.fr")).rejects.toBeInstanceOf(LotConflictError);
+    expect(await listLots(sql)).toHaveLength(1);
+    expect((await costEvents(sql)).get("7")).toHaveLength(1);
   });
 });

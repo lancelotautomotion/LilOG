@@ -163,6 +163,8 @@ export interface OrderRow {
   /** C'est la toute première commande de la cliente. Null sans fiche client. */
   firstOrder: boolean | null;
   lines: OrderLine[];
+  /** La commande a plus de lignes que celles lues (LINES_PER_ORDER). */
+  moreLines: boolean;
 }
 
 const LINES_PER_ORDER = 10;
@@ -192,6 +194,7 @@ const ordersQuery = (first: number) => /* GraphQL */ `
           orders(first: 1, sortKey: CREATED_AT) { nodes { id } }
         }
         lineItems(first: ${LINES_PER_ORDER}) {
+          pageInfo { hasNextPage }
           nodes {
             title
             quantity
@@ -226,6 +229,7 @@ type RawOrder = {
     orders: { nodes: { id: string }[] };
   } | null;
   lineItems: {
+    pageInfo?: { hasNextPage: boolean };
     nodes: {
       title: string;
       quantity: number;
@@ -259,6 +263,7 @@ function mapOrder(o: RawOrder): OrderRow {
       quantity: l.quantity,
       revenue: money(l.discountedTotalSet),
     })),
+    moreLines: o.lineItems.pageInfo?.hasNextPage ?? false,
   };
 }
 
@@ -277,6 +282,82 @@ export function fetchOrders(from: number, to: number, fresh = false): Promise<{ 
       3000,
     );
     return { orders: nodes.filter((o) => !o.test).map(mapOrder), truncated };
+  });
+}
+
+/* ── Remboursements ───────────────────────────────────────────────────── */
+
+/* Lus seulement pour les commandes qui en ont (montant remboursé > 0),
+   en une requête `nodes` par petit groupe : la marge doit savoir quelles
+   pièces sont revenues en stock, ce que le total remboursé ne dit pas. */
+
+export interface RefundRow {
+  orderId: string;
+  variantId: string | null;
+  quantity: number;
+  /** Montant remboursé pour ces pièces (TTC). */
+  amount: number;
+  /** Pièces remises en stock. */
+  restocked: boolean;
+}
+
+const REFUND_BATCH = 5;
+
+const refundsQuery = /* GraphQL */ `
+  query DashRefunds($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on Order {
+        id
+        refunds(first: 5) {
+          refundLineItems(first: 10) {
+            nodes {
+              quantity
+              restocked
+              subtotalSet { shopMoney { amount } }
+              lineItem { variant { id } }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+type RawRefundOrder = {
+  id: string;
+  refunds: {
+    refundLineItems: {
+      nodes: { quantity: number; restocked: boolean; subtotalSet: Money | null; lineItem: { variant: { id: string } | null } | null }[];
+    };
+  }[];
+} | null;
+
+export function fetchRefunds(orderIds: readonly string[], fresh = false): Promise<RefundRow[]> {
+  const ids = [...new Set(orderIds)].sort();
+  if (ids.length === 0) return Promise.resolve([]);
+  return cached(`refunds:${ids.join(",")}`, 60_000, fresh, async () => {
+    const out: RefundRow[] = [];
+    for (let i = 0; i < ids.length; i += REFUND_BATCH) {
+      let data: { nodes: RawRefundOrder[] };
+      try {
+        data = await read<{ nodes: RawRefundOrder[] }>(refundsQuery, { ids: ids.slice(i, i + REFUND_BATCH) });
+      } catch (err) {
+        throw explain(err);
+      }
+      for (const o of data.nodes) {
+        if (!o?.refunds) continue;
+        for (const r of o.refunds)
+          for (const l of r.refundLineItems.nodes)
+            out.push({
+              orderId: o.id,
+              variantId: l.lineItem?.variant?.id ?? null,
+              quantity: l.quantity,
+              amount: money(l.subtotalSet),
+              restocked: l.restocked,
+            });
+      }
+    }
+    return out;
   });
 }
 

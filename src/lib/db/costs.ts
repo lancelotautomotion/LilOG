@@ -1,4 +1,5 @@
 import "server-only";
+import type { CostEvent } from "@/lib/ops/cost-timeline";
 import type { CostInput, CostReason } from "@/lib/ops/costs";
 import type { Sql } from "./client";
 
@@ -98,4 +99,26 @@ export async function recordCosts(
     }
     return { saved: fresh.length, unchanged: entries.length - fresh.length };
   });
+}
+
+/** Toutes les saisies, par variante, pour dater le coût des ventes passées. */
+export async function costEvents(sql: Sql): Promise<Map<string, CostEvent[]>> {
+  const rows = await sql<
+    { id: string; variant_id: string; unit_cost_cents: number; reason: CostEvent["reason"]; recorded_at: Date }[]
+  >`
+    select id::text, variant_id, unit_cost_cents, reason, recorded_at from cost_entries
+  `;
+  const out = new Map<string, CostEvent[]>();
+  for (const r of rows) {
+    const e: CostEvent = {
+      seq: Number(r.id),
+      cents: r.unit_cost_cents,
+      reason: r.reason,
+      recordedAt: r.recorded_at.getTime(),
+    };
+    const list = out.get(r.variant_id);
+    if (list) list.push(e);
+    else out.set(r.variant_id, [e]);
+  }
+  return out;
 }

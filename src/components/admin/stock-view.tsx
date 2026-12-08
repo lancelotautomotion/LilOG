@@ -299,7 +299,7 @@ const STATE_BADGE: Record<StockLine["state"], { label: string; bg: string; fg: s
   sold: { label: "vendue", bg: "#f1f0f5", fg: "#5b5872" },
 };
 
-function StateBadge({ state }: { state: StockLine["state"] }) {
+export function StateBadge({ state }: { state: StockLine["state"] }) {
   const b = STATE_BADGE[state];
   return (
     <span

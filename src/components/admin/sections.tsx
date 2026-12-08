@@ -44,7 +44,7 @@ type Common = { loading?: boolean; currency: string };
    1 · KPI NORTH STAR
    ══════════════════════════════════════════════════════════════ */
 
-function KpiTile({
+export function KpiTile({
   label,
   metric,
   format,
@@ -125,7 +125,7 @@ export function KpiSection({ state, loading, currency }: { state: SectionState<K
           />
           {k.margin ? (
             <KpiTile
-              label="Marge brute estimée"
+              label="Marge brute"
               metric={k.margin}
               format={money}
               color="#0b7a75"
@@ -137,7 +137,7 @@ export function KpiSection({ state, loading, currency }: { state: SectionState<K
               metric={k.netPayment}
               format={money}
               color="#0b7a75"
-              sub={<>paiements − remboursements · coûts d&apos;achat non renseignés</>}
+              sub={<>paiements − remboursements · marge : saisir les coûts d&apos;achat (module 02)</>}
             />
           )}
         </div>

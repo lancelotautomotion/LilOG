@@ -22,6 +22,8 @@ import {
   type OrderRow,
 } from "@/lib/dashboard/shopify-data";
 import { CHANNELS, CHANNEL_LABELS, isChannel, type Channel } from "@/lib/dashboard/sources";
+import { loadCostBook, salesOf } from "@/lib/admin/sales";
+import { summarizeSales, type SaleLine } from "@/lib/ops/finance";
 import type {
   Acquisition,
   CartIntel,
@@ -173,21 +175,16 @@ function divideMetric(a: Metric, b: Metric): Metric {
 interface CatalogueIndex {
   byHandle: Map<string, CatalogueProduct>;
   handleOfVariant: Map<string, string>;
-  costOfVariant: Map<string, number>;
 }
 
 function indexCatalogue(products: CatalogueProduct[]): CatalogueIndex {
   const byHandle = new Map<string, CatalogueProduct>();
   const handleOfVariant = new Map<string, string>();
-  const costOfVariant = new Map<string, number>();
   for (const p of products) {
     byHandle.set(p.handle, p);
-    for (const v of p.variants) {
-      handleOfVariant.set(v.id, p.handle);
-      if (v.cost !== null) costOfVariant.set(v.id, v.cost);
-    }
+    for (const v of p.variants) handleOfVariant.set(v.id, p.handle);
   }
-  return { byHandle, handleOfVariant, costOfVariant };
+  return { byHandle, handleOfVariant };
 }
 
 function isAvailable(p: CatalogueProduct): boolean {
@@ -215,28 +212,19 @@ function salesByProduct(orders: OrderRow[], idx: CatalogueIndex | null) {
   return { units, revenue, titles };
 }
 
-/* ── Marge ────────────────────────────────────────────────────────────── */
+/* ── Marge ────────────────────────────────────────────────────────────
+   Calculée par le moteur du module Finance (`salesOf`) : coûts d'achat
+   de la base interne, datés, remboursements et retours compris. Une
+   seule marge dans toute la console. */
 
-function marginOf(orders: OrderRow[], idx: CatalogueIndex) {
-  let lineRevenue = 0;
-  let coveredRevenue = 0;
-  let coveredCost = 0;
-  for (const o of orders) {
-    for (const l of o.lines) {
-      lineRevenue += l.revenue;
-      const cost = l.variantId ? idx.costOfVariant.get(l.variantId) : undefined;
-      if (cost !== undefined) {
-        coveredRevenue += l.revenue;
-        coveredCost += cost * l.quantity;
-      }
-    }
+function marginSeries(lines: SaleLine[], p: Period, prev: boolean): number[] {
+  const out = new Array((prev ? p.prevBuckets : p.buckets).length).fill(0);
+  for (const l of lines) {
+    if (l.marginCents === null) continue;
+    const i = bucketIndex(p, l.createdAt, prev);
+    if (i >= 0 && i < out.length) out[i] += l.marginCents;
   }
-  const rate = coveredRevenue > 0 ? (coveredRevenue - coveredCost) / coveredRevenue : null;
-  return { rate, coverage: lineRevenue > 0 ? coveredRevenue / lineRevenue : 0, lineRevenue };
-}
-
-function lineRevenueOf(o: OrderRow): number {
-  return o.lines.reduce((s, l) => s + l.revenue, 0);
+  return out.map((c) => c / 100);
 }
 
 /* ══════════════════════════════════════════════════════════════════════ */
@@ -262,7 +250,7 @@ export async function buildDashboard(
   const needCatalogue = shopifyOn && (want("kpis") || want("cart") || want("products") || want("health"));
   const needHealth = want("health");
 
-  const [trafficR, ordersR, catalogueR, abandonedR, vitalsR, errorsR, adminPing, storefrontPing, storePing] =
+  const [trafficR, ordersR, catalogueR, abandonedR, vitalsR, errorsR, adminPing, storefrontPing, storePing, bookR] =
     await Promise.all([
       settle(needTraffic ? readTraffic(period) : null),
       settle(needOrders ? fetchOrders(Math.min(period.prevStart, last30Start), Math.max(period.end, now), fresh) : null),
@@ -273,6 +261,7 @@ export async function buildDashboard(
       settle(shopifyOn && needHealth ? probeAdmin() : null),
       settle(needHealth ? probeStorefront() : null),
       settle(trafficOn && needHealth ? pingStore() : null),
+      settle(shopifyOn && want("kpis") ? loadCostBook() : null),
     ]);
 
   const traffic = trafficR?.ok ? trafficR.value : null;
@@ -304,6 +293,18 @@ export async function buildDashboard(
     return { status: "ok", data: build() };
   };
 
+  /* Marge : seulement si au moins un coût d'achat a été saisi. */
+  const book = bookR?.ok ? bookR.value : null;
+  let sales: { cur: SaleLine[]; prev: SaleLine[] } | null = null;
+  if (book && book.timelines.size > 0 && ordersData) {
+    const read = await salesOf([...cur, ...prev], catalogue?.products ?? null, book, fresh);
+    notices.push(...read.notices);
+    sales = {
+      cur: read.lines.filter((l) => l.createdAt >= period.start && l.createdAt < period.end),
+      prev: read.lines.filter((l) => l.createdAt >= period.prevStart && l.createdAt < period.prevEnd),
+    };
+  } else if (book?.status === "error" && book.notice) notices.push(book.notice);
+
   const sessions = traffic ? trafficMetric(traffic, period, "ses") : null;
   const ordersMetric = orderMetric(cur, prev, period, () => 1);
 
@@ -315,19 +316,16 @@ export async function buildDashboard(
     const netPayment = orderMetric(cur, prev, period, (o) => o.netPayment);
 
     let margin: Kpis["margin"] = null;
-    if (idx && catalogue?.costs) {
-      const m = marginOf(cur, idx);
-      const mp = marginOf(prev, idx);
-      if (m.rate !== null) {
-        const rate = m.rate;
-        margin = {
-          value: round2(rate * m.lineRevenue),
-          prev: mp.rate !== null ? round2(mp.rate * mp.lineRevenue) : null,
-          series: orderSeries(cur, period, false, (o) => rate * lineRevenueOf(o)),
-          prevSeries: mp.rate !== null ? orderSeries(prev, period, true, (o) => (mp.rate ?? 0) * lineRevenueOf(o)) : [],
-          coverage: m.coverage,
-        };
-      }
+    if (sales) {
+      const m = summarizeSales(sales.cur);
+      const mp = summarizeSales(sales.prev);
+      margin = {
+        value: m.margin,
+        prev: mp.margin,
+        series: marginSeries(sales.cur, period, false),
+        prevSeries: marginSeries(sales.prev, period, true),
+        coverage: m.costCoverage ?? 0,
+      };
     }
 
     return {
@@ -497,7 +495,7 @@ export async function buildDashboard(
     const notes: string[] = [];
     if (catalogueR && !catalogueR.ok) notes.push("Catalogue Shopify indisponible : " + errorMessage(catalogueR.error));
     if (catalogue && !catalogue.costs) {
-      notes.push("Coûts d'achat illisibles (portée read_inventory manquante) : la marge est indisponible.");
+      notes.push("Stock par variante illisible (portée read_inventory manquante) : quantités lues au niveau de la fiche.");
     }
 
     const views = traffic?.views ?? new Map<string, number>();
