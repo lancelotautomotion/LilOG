@@ -1,6 +1,6 @@
 import { shopifyFetch } from "./client";
 import { sanitizeDescription } from "./sanitize-description";
-import { compareSizes, normalizeSize } from "@/lib/sizes";
+import { resolveSizes } from "@/lib/sizes";
 import { categoryAcceptsType, categorySources, normType, type Category } from "@/lib/categories";
 import {
   CATALOG_PRODUCTS_QUERY,
@@ -87,24 +87,15 @@ function extractColorValues(node: ShopifyProductNode): string[] {
  * dressing. On ne retombe sur l'option « Taille » / « Size » qu'à défaut.
  */
 function extractSizeValues(node: ShopifyProductNode): string[] {
-  const fromMeta = new Set<string>();
-  for (const meta of [node.sizeMeta, node.sizeMeta2, node.sizeMeta3, node.sizeMeta4]) {
-    for (const raw of resolveRichMetafieldList(meta)) {
-      const size = normalizeSize(raw);
-      if (size) fromMeta.add(size);
-    }
-    if (fromMeta.size > 0) break;
-  }
-  if (fromMeta.size > 0) return [...fromMeta].sort(compareSizes);
-
-  const sizeOption = node.options?.find((o) => /taille|size/i.test(o.name));
-  const raw = sizeOption?.values ?? sizeOption?.optionValues?.map((v) => v.name) ?? [];
-  const seen = new Set<string>();
-  for (const value of raw) {
-    const size = normalizeSize(value);
-    if (size) seen.add(size);
-  }
-  if (seen.size > 0) return [...seen].sort(compareSizes);
+  /* Règle partagée avec la console de pilotage (@/lib/sizes). */
+  const { sizes } = resolveSizes({
+    metaLists: [node.sizeMeta, node.sizeMeta2, node.sizeMeta3, node.sizeMeta4].map(resolveRichMetafieldList),
+    options: (node.options ?? []).map((o) => ({
+      name: o.name,
+      values: o.values ?? o.optionValues?.map((v) => v.name) ?? [],
+    })),
+  });
+  if (sizes.length > 0) return sizes;
 
   if (process.env.NODE_ENV !== "production") {
     if (process.env.NODE_ENV === "development") console.log("[sizes] no size found for", node.handle,

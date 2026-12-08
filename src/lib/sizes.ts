@@ -35,6 +35,66 @@ export function normalizeSize(raw: string): string | null {
   return ONE_SIZE.has(mapped) ? null : mapped;
 }
 
+/** Écritures qui disent « pas de taille du tout » plutôt que « taille unique ». */
+const NO_VALUE = new Set(["", "-", "DEFAULT TITLE"]);
+
+/**
+ * La valeur dit-elle explicitement « taille unique » (« TU », « Taille
+ * unique », « One size »…) ? À distinguer d'une taille absente : une pièce
+ * en taille unique n'a pas de taille à renseigner, une pièce sans valeur si.
+ */
+export function isOneSizeValue(raw: string): boolean {
+  const upper = raw.trim().toUpperCase().replace(/\s+/g, " ");
+  return ONE_SIZE.has(upper) && !NO_VALUE.has(upper);
+}
+
+export interface SizeSources {
+  /** Valeurs lisibles des champs méta Taille, dans l'ordre de priorité. */
+  metaLists: string[][];
+  /** Options de variante (nom et valeurs). */
+  options: { name: string; values: string[] }[];
+}
+
+export interface ResolvedSizes {
+  /** Tailles normalisées, triées dans l'ordre de port. */
+  sizes: string[];
+  /** Aucune taille, mais une valeur « taille unique » explicite. */
+  oneSize: boolean;
+  /** D'où vient la taille retenue. */
+  source: "meta" | "option" | null;
+}
+
+/**
+ * Tailles d'une fiche : le premier champ méta Taille qui porte une valeur
+ * l'emporte, l'option de variante « Taille » / « Size » ne sert qu'à défaut.
+ * Même règle pour la vitrine (filtres du catalogue) et pour la console de
+ * pilotage (inventaire par taille) : une pièce ne doit pas changer de taille
+ * d'un écran à l'autre.
+ */
+export function resolveSizes({ metaLists, options }: SizeSources): ResolvedSizes {
+  let oneSize = false;
+  const fromMeta = new Set<string>();
+  for (const list of metaLists) {
+    for (const raw of list) {
+      const size = normalizeSize(raw);
+      if (size) fromMeta.add(size);
+      else if (isOneSizeValue(raw)) oneSize = true;
+    }
+    if (fromMeta.size > 0) break;
+  }
+  if (fromMeta.size > 0) return { sizes: [...fromMeta].sort(compareSizes), oneSize: false, source: "meta" };
+
+  const sizeOption = options.find((o) => /taille|size/i.test(o.name));
+  const seen = new Set<string>();
+  for (const value of sizeOption?.values ?? []) {
+    const size = normalizeSize(value);
+    if (size) seen.add(size);
+    else if (isOneSizeValue(value)) oneSize = true;
+  }
+  if (seen.size > 0) return { sizes: [...seen].sort(compareSizes), oneSize: false, source: "option" };
+  return { sizes: [], oneSize, source: null };
+}
+
 const LETTER_SIZES = new Set(["XXXS", "XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "XXXXL"]);
 
 /**
