@@ -640,13 +640,21 @@ export function AcquisitionSection({ state, loading, currency }: { state: Sectio
                 <Label>Sources détaillées</Label>
                 <ul className={`${MONO} mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-[0.875rem] sm:grid-cols-2`}>
                   {a.details.slice(0, 12).map((d) => (
-                    <li key={`${d.channel}|${d.detail}`} className="flex items-baseline justify-between gap-2 border-b border-dotted border-[#ddd9ec] py-0.5">
-                      <span className="truncate">
-                        <span className="text-[#6b6785]">{d.channel ? CHANNEL_LABELS[d.channel] : "?"} · </span>
-                        <b className="text-[#1e1640]">{d.detail}</b>
+                    /* La source précise (instagram, tiktok, google…) passe en
+                       premier et n'est jamais tronquée : sur téléphone, le
+                       libellé du canal la poussait hors de la ligne et seul
+                       « Réseaux sociau… » restait lisible. */
+                    <li key={`${d.channel}|${d.detail}`} className="flex items-center justify-between gap-3 border-b border-dotted border-[#ddd9ec] py-1">
+                      <span className="min-w-0">
+                        <b className="block [overflow-wrap:anywhere] text-[#1e1640]">{d.detail}</b>
+                        <span className="block text-[0.8125rem] text-[#6b6785]">{d.channel ? CHANNEL_LABELS[d.channel] : "?"}</span>
                       </span>
-                      <span className="shrink-0 text-[#4a4566]">
-                        {fmtInt(d.sessions)} visites · <b style={{ color: d.checkouts ? GOOD : undefined }}>{fmtInt(d.checkouts)}</b> paiements
+                      <span className="shrink-0 text-right text-[#4a4566]">
+                        {fmtInt(d.sessions)} visite{d.sessions > 1 ? "s" : ""}
+                        <span className="block">
+                          <b style={{ color: d.checkouts ? GOOD : undefined }}>{fmtInt(d.checkouts)}</b> paiement
+                          {d.checkouts > 1 ? "s" : ""}
+                        </span>
                       </span>
                     </li>
                   ))}
