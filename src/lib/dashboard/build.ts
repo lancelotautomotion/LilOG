@@ -24,6 +24,9 @@ import {
 import { CHANNELS, CHANNEL_LABELS, isChannel, type Channel } from "@/lib/dashboard/sources";
 import { loadCostBook, salesOf } from "@/lib/admin/sales";
 import { summarizeSales, type SaleLine } from "@/lib/ops/finance";
+import { currentCost } from "@/lib/ops/cost-timeline";
+import { dormantStock } from "@/lib/ops/dormant";
+import { stockLines } from "@/lib/ops/inventory";
 import type {
   Acquisition,
   CartIntel,
@@ -261,7 +264,7 @@ export async function buildDashboard(
       settle(shopifyOn && needHealth ? probeAdmin() : null),
       settle(needHealth ? probeStorefront() : null),
       settle(trafficOn && needHealth ? pingStore() : null),
-      settle(shopifyOn && want("kpis") ? loadCostBook() : null),
+      settle(shopifyOn && (want("kpis") || want("products")) ? loadCostBook() : null),
     ]);
 
   const traffic = trafficR?.ok ? trafficR.value : null;
@@ -296,7 +299,7 @@ export async function buildDashboard(
   /* Marge : seulement si au moins un coût d'achat a été saisi. */
   const book = bookR?.ok ? bookR.value : null;
   let sales: { cur: SaleLine[]; prev: SaleLine[] } | null = null;
-  if (book && book.timelines.size > 0 && ordersData) {
+  if (want("kpis") && book && book.timelines.size > 0 && ordersData) {
     const read = await salesOf([...cur, ...prev], catalogue?.products ?? null, book, fresh);
     notices.push(...read.notices);
     sales = {
@@ -566,19 +569,25 @@ export async function buildDashboard(
       .sort((a, b) => (a.daysOfCover ?? 999) - (b.daysOfCover ?? 999))
       .slice(0, 6);
 
-    const dormantAll = catalogueList
-      .filter((p) => isAvailable(p) && now - (p.publishedAt ?? p.createdAt) > 30 * DAY_MS && !(units30.get(p.handle) ?? 0))
-      .map((p) => ({ ...stat(p.handle), ageDays: Math.floor((now - (p.publishedAt ?? p.createdAt)) / DAY_MS) }))
-      .sort((a, b) => b.ageDays - a.ageDays);
+    /* Stock dormant : règle pure (`@/lib/ops/dormant`), valorisée au prix
+       et au coût d'achat saisi. Les vues ne servent que sur 30 jours. */
+    const costOf = (variantId: string) => {
+      const c = currentCost(book?.timelines.get(variantId) ?? null);
+      return c === null ? null : c / 100;
+    };
+    const dormant = dormantStock(stockLines(catalogueList, { now, costOf }), {
+      now,
+      soldRecently: (handle) => (units30.get(handle) ?? 0) > 0,
+      views: traffic && period.key === "30d" ? views : null,
+    });
 
     const radar: Radar = {
       gems,
       leaks,
       hot,
       lowStock,
-      dormant: dormantAll.slice(0, 8),
-      dormantCount: dormantAll.length,
-      dormantValue: round2(dormantAll.reduce((s, r) => s + (r.price ?? 0) * Math.max(1, r.inventory ?? 1), 0)),
+      dormant: { ...dormant, pieces: dormant.pieces.slice(0, 8) },
+      dormantCosts: book?.status === "ok",
     };
 
     if (!traffic) notes.push("Vues et ajouts au panier indisponibles sans mesure first-party : classement par CA seulement.");

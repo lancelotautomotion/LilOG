@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { LCD, MONO } from "@/components/y2k/kit";
 import {
   BAD,
@@ -23,6 +24,7 @@ import {
   fmtPct,
 } from "@/components/admin/ui";
 import { CHANNEL_LABELS } from "@/lib/dashboard/sources";
+import type { DormantStock } from "@/lib/ops/dormant";
 import type {
   Acquisition,
   CartIntel,
@@ -513,6 +515,88 @@ function RadarList<T extends ProductStat>({
   );
 }
 
+function DormantCard({ d, costs, currency }: { d: DormantStock; costs: boolean; currency: string }) {
+  const m = (v: number | null) => fmtMoney(v, currency);
+  return (
+    <Card>
+      <Label>🧊 Stock dormant</Label>
+      <p className={`${MONO} text-[0.8125rem] text-[#6b6785]`}>
+        En ligne depuis plus de 30 j, aucune vente sur 30 j :{" "}
+        <b className="text-[#1e1640]">
+          {fmtInt(d.references)} fiche{d.references > 1 ? "s" : ""} · {fmtInt(d.units)} pièce{d.units > 1 ? "s" : ""} ·{" "}
+          {m(d.commercialValue)} au prix
+        </b>
+        {costs && d.costedReferences > 0 && (
+          <>
+            {" "}
+            · <b className="text-[#1e1640]">{m(d.costValue)} au coût</b> ({fmtInt(d.costedReferences)}/{fmtInt(d.references)}{" "}
+            fiches) · marge potentielle {m(d.potentialMargin)}
+          </>
+        )}
+        {d.untracked > 0 && <> · {fmtInt(d.untracked)} fiche(s) à quantité non suivie, non valorisée(s)</>}
+      </p>
+      {d.byCategory.length > 1 && (
+        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Stock dormant par rayon">
+          {d.byCategory.map((c) => (
+            <li
+              key={c.key}
+              className={`${MONO} rounded-full border border-[#d6d2e6] bg-[#f7f5fc] px-2 py-0.5 text-[0.75rem] text-[#3b1d8f]`}
+            >
+              <b>{c.label}</b> {fmtInt(c.references)} · {m(c.commercialValue)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {d.pieces.length === 0 ? (
+        <p className={`${MONO} mt-2 text-[0.875rem] text-[#6b6785]`}>Aucun stock dormant.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-[#ece9f5]">
+          {d.pieces.map((p) => (
+            <li key={p.productId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+              <Thumb src={p.image} alt={p.title} />
+              <div className="min-w-0 flex-1 basis-56">
+                <a
+                  href={`/products/${p.handle}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={`${MONO} block truncate text-[0.875rem] font-bold text-[#1e1640] hover:underline`}
+                >
+                  {p.title}
+                </a>
+                <p className={`${MONO} text-[0.8125rem] text-[#6b6785]`}>
+                  {p.categoryLabel} · {m(p.price)} · en ligne {fmtInt(p.onlineDays)} j
+                  {p.stockDays > p.onlineDays && <> (en stock {fmtInt(p.stockDays)} j)</>}
+                  {p.views !== null && <> · {fmtInt(p.views)} vues</>} ·{" "}
+                  {p.costValue !== null ? (
+                    <>
+                      coût {m(p.costValue)} · marge {m(p.potentialMargin)}
+                    </>
+                  ) : (
+                    <span style={{ color: BAD }}>coût inconnu</span>
+                  )}
+                </p>
+                <p className={`${MONO} text-[0.8125rem] font-bold text-[#5b2fb8]`}>→ {p.action}</p>
+              </div>
+              <span className="text-[#5b2fb8]">
+                <Link href={`/admin/stock/${p.productId}`} className={`${MONO} text-[0.8125rem] font-bold hover:underline`}>
+                  fiche
+                </Link>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {d.references > d.pieces.length && (
+        <p className={`${MONO} mt-2 text-[0.8125rem] text-[#5b2fb8]`}>
+          <Link href="/admin/stock?state=stock&sort=old" className="font-bold hover:underline">
+            Voir tout le stock, du plus ancien au plus récent →
+          </Link>
+        </p>
+      )}
+    </Card>
+  );
+}
+
 export function RadarSection({ state, loading, currency }: { state: SectionState<ProductsData> | undefined } & Common) {
   return (
     <Panel title="RADAR.SYS — Opportunités & alertes stock" icon="📡" state={state} loading={loading}>
@@ -559,21 +643,7 @@ export function RadarSection({ state, loading, currency }: { state: SectionState
                 }
               />
             </Card>
-            <Card>
-              <Label>🧊 Stock dormant</Label>
-              <p className={`${MONO} text-[0.8125rem] text-[#6b6785]`}>
-                En ligne depuis plus de 30 j, aucune vente sur 30 j :{" "}
-                <b className="text-[#1e1640]">
-                  {fmtInt(r.dormantCount)} pièce{r.dormantCount > 1 ? "s" : ""} · {fmtMoney(r.dormantValue, currency)}
-                </b>
-              </p>
-              <RadarList
-                items={r.dormant}
-                currency={currency}
-                empty="Aucun stock dormant."
-                line={(p) => `en ligne depuis ${fmtInt(p.ageDays)} j · ${fmtInt(p.views)} vues`}
-              />
-            </Card>
+            <DormantCard d={r.dormant} costs={r.dormantCosts} currency={currency} />
           </div>
         );
       }}

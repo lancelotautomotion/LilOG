@@ -5,6 +5,7 @@
    configurée n'éteint que ce qui dépend d'elle, le reste s'affiche.
    ══════════════════════════════════════════════════════════════ */
 
+import type { DormantStock } from "@/lib/ops/dormant";
 import type { Channel } from "@/lib/dashboard/sources";
 import type { RangeKey } from "@/lib/dashboard/periods";
 
@@ -108,9 +109,10 @@ export interface Radar {
   leaks: ProductStat[];
   hot: ProductStat[];
   lowStock: (ProductStat & { unitsLast30: number; daysOfCover: number | null })[];
-  dormant: (ProductStat & { ageDays: number })[];
-  dormantCount: number;
-  dormantValue: number;
+  /** Stock dormant (8 fiches les plus anciennes, totaux sur toutes). */
+  dormant: DormantStock;
+  /** Les coûts d'achat ont pu être lus : la valeur au coût est significative. */
+  dormantCosts: boolean;
 }
 
 export interface ProductsData {

@@ -17,11 +17,14 @@ import {
   Skeleton,
   fmtInt,
   fmtMoney,
+  fmtPct,
+  GOOD,
 } from "@/components/admin/ui";
 import { usePeriodResource } from "@/components/admin/use-period-resource";
 import type { Alert } from "@/lib/admin/alerts";
-import type { OverviewPayload } from "@/lib/admin/overview";
-import type { Metric, SectionState } from "@/lib/dashboard/types";
+import type { MonthSales, OverviewPayload, TasksSummary } from "@/lib/admin/overview";
+import type { SectionState } from "@/lib/dashboard/types";
+import type { Priority } from "@/lib/ops/tasks";
 
 /* ══════════════════════════════════════════════════════════════
    01 · CEO OVERVIEW — le cockpit quotidien
@@ -68,11 +71,15 @@ export function CockpitTile({
   );
 }
 
-function SalesTiles({ state, currency }: { state: SectionState<{ revenue: Metric; orders: Metric; aov: Metric }>; currency: string }) {
+function SalesTiles({ state, currency }: { state: SectionState<MonthSales>; currency: string }) {
   if (state.status !== "ok") {
-    return <SectionMessage tone={state.status === "unconfigured" ? "off" : "error"}>{state.message}</SectionMessage>;
+    return (
+      <div className="col-span-full">
+        <SectionMessage tone={state.status === "unconfigured" ? "off" : "error"}>{state.message}</SectionMessage>
+      </div>
+    );
   }
-  const { revenue, orders, aov } = state.data;
+  const { revenue, orders, aov, margin } = state.data;
   return (
     <>
       <CockpitTile
@@ -90,6 +97,19 @@ function SalesTiles({ state, currency }: { state: SectionState<{ revenue: Metric
         href="/admin/conversion?range=month"
       />
       <CockpitTile
+        label="Marge réalisée"
+        value={margin ? fmtMoney(margin.value, currency) : "—"}
+        delta={margin ? <Delta value={margin.value} prev={margin.prev} size="sm" /> : undefined}
+        sub={
+          margin ? (
+            <>coût d&apos;achat connu sur {fmtPct(margin.coverage)} du CA</>
+          ) : (
+            <>dès que des coûts d&apos;achat sont saisis</>
+          )
+        }
+        href="/admin/finance?range=month"
+      />
+      <CockpitTile
         label="Panier moyen"
         value={fmtMoney(aov.value, currency)}
         delta={<Delta value={aov.value} prev={aov.prev} size="sm" />}
@@ -97,6 +117,122 @@ function SalesTiles({ state, currency }: { state: SectionState<{ revenue: Metric
         href="/admin/conversion?range=month"
       />
     </>
+  );
+}
+
+function StockTiles({ p, currency }: { p: OverviewPayload; currency: string }) {
+  const m = (v: number | null) => fmtMoney(v, currency);
+  const st = p.stock;
+  const dm = p.dormant;
+  return (
+    <>
+      {st.status !== "ok" ? (
+        <div className="col-span-2 xl:col-span-3">
+          <SectionMessage tone={st.status === "unconfigured" ? "off" : "error"}>{st.message}</SectionMessage>
+        </div>
+      ) : (
+        <>
+          <CockpitTile
+            label="Pièces en stock"
+            value={fmtInt(st.data.pieces)}
+            sub={<>{fmtInt(st.data.references)} références en vente</>}
+            href="/admin/stock"
+          />
+          <CockpitTile
+            label="Valeur d'achat"
+            value={st.data.costedPieces > 0 ? m(st.data.acquisitionValue) : "—"}
+            tone={st.data.missingCostPieces > 0 && st.data.costEntry ? "alert" : undefined}
+            sub={
+              st.data.costedPieces > 0 ? (
+                <>
+                  coût connu pour {fmtPct(st.data.costCoverage)} des pièces
+                  {st.data.missingCostPieces > 0 && <> · {fmtInt(st.data.missingCostPieces)} à saisir</>}
+                </>
+              ) : (
+                <>aucun coût d&apos;achat saisi</>
+              )
+            }
+            href={st.data.missingCostPieces > 0 ? "/admin/stock?state=stock&cost=missing" : "/admin/finance?range=month"}
+          />
+          <CockpitTile
+            label="Valeur commerciale"
+            value={m(st.data.commercialValue)}
+            sub={
+              st.data.potentialMargin !== null ? (
+                <>marge potentielle {m(st.data.potentialMargin)} sur les pièces au coût connu</>
+              ) : (
+                <>prix de vente affichés</>
+              )
+            }
+            href="/admin/stock"
+          />
+        </>
+      )}
+      {dm.status !== "ok" ? (
+        <SectionMessage tone={dm.status === "unconfigured" ? "off" : "error"}>{dm.message}</SectionMessage>
+      ) : (
+        <CockpitTile
+          label="Stock dormant"
+          value={fmtInt(dm.data.references)}
+          tone={dm.data.references > 0 ? "alert" : undefined}
+          sub={
+            dm.data.references > 0 ? (
+              <>
+                fiches sans vente depuis 30 j · {m(dm.data.commercialValue)} au prix
+                {dm.data.costedReferences > 0 && <> · {m(dm.data.costValue)} au coût</>}
+              </>
+            ) : (
+              <span style={{ color: GOOD }}>✓ tout le stock tourne</span>
+            )
+          }
+          href="/admin/catalogue?range=30d"
+        />
+      )}
+    </>
+  );
+}
+
+const PRIORITY_ICON: Record<Priority, string> = { 1: "🔴", 2: "🟠", 3: "⚪" };
+
+function TasksBox({ t }: { t: TasksSummary }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <BigNumber>{fmtInt(t.open)}</BigNumber>
+        <p className={`${MONO} text-[0.875rem] text-[#4a4566]`}>
+          tâche{t.open > 1 ? "s" : ""} à faire
+          {t.urgent > 0 && (
+            <>
+              {" "}
+              · <b style={{ color: BAD }}>{fmtInt(t.urgent)} urgente{t.urgent > 1 ? "s" : ""}</b>
+            </>
+          )}{" "}
+          · {fmtInt(t.products)} fiche{t.products > 1 ? "s" : ""} concernée{t.products > 1 ? "s" : ""}
+          {t.manual > 0 && <> · {fmtInt(t.manual)} manuelle(s)</>}
+        </p>
+      </div>
+      {t.groups.length === 0 ? (
+        <p className={`${MONO} text-[0.9375rem]`} style={{ color: GOOD }}>
+          ✓ Toutes les fiches vérifiées sont complètes.
+        </p>
+      ) : (
+        <ul className="divide-y divide-[#ece9f5]">
+          {t.groups.map((g) => (
+            <li key={g.rule} className="flex items-center gap-2 py-1.5">
+              <span aria-hidden>{PRIORITY_ICON[g.priority]}</span>
+              <p className={`${MONO} min-w-0 flex-1 text-[0.9375rem] text-[#1e1640]`}>
+                <b>{g.label}</b> — à faire sur <b>{fmtInt(g.count)}</b> article{g.count > 1 ? "s" : ""}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-[#5b2fb8]">
+        <Link href="/admin/taches" className={`${MONO} text-[0.875rem] font-bold hover:underline`}>
+          Ouvrir le Task Manager →
+        </Link>
+      </p>
+    </div>
   );
 }
 
@@ -159,7 +295,7 @@ export function OverviewView({ email }: { email: string }) {
         </p>
       )}
 
-      <section aria-label="Chiffres du mois" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Ventes du mois" className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         {p ? (
           <SalesTiles state={p.sales} currency={currency} />
         ) : (
@@ -167,14 +303,27 @@ export function OverviewView({ email }: { email: string }) {
         )}
       </section>
 
-      <Panel
-        title="ALERTS.SYS — Alertes prioritaires"
-        icon="🚨"
-        state={p ? { status: "ok", data: p.alerts } : undefined}
-        loading={res.loading && !!p}
-      >
-        {(alerts) => <AlertList alerts={alerts} />}
-      </Panel>
+      <section aria-label="Stock" className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+        {p ? (
+          <StockTiles p={p} currency={currency} />
+        ) : (
+          Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-32" />)
+        )}
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Panel title="TODO.EXE — Tâches" icon="✅" state={p?.tasks} loading={res.loading && !!p}>
+          {(t) => <TasksBox t={t} />}
+        </Panel>
+        <Panel
+          title="ALERTS.SYS — Alertes prioritaires"
+          icon="🚨"
+          state={p ? { status: "ok", data: p.alerts } : undefined}
+          loading={res.loading && !!p}
+        >
+          {(alerts) => <AlertList alerts={alerts} />}
+        </Panel>
+      </div>
 
       <p className={`${LCD} pt-4 text-center text-[1.25rem] text-[#2b0f6b]/70`}>◆ cockpit quotidien · heure de Paris ◆</p>
     </ConsoleShell>
