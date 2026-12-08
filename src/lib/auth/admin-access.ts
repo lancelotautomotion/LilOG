@@ -23,3 +23,15 @@ export async function adminState(): Promise<AdminState> {
 export async function isAdmin(): Promise<boolean> {
   return (await adminState()) === "admin";
 }
+
+/**
+ * État d'accès et adresse de l'admin, pour l'en-tête des pages. Seule
+ * l'adresse sort du JWT (bulle d'aide du bouton de déconnexion) : rien
+ * d'autre ne doit quitter le serveur.
+ */
+export async function adminPageContext(): Promise<{ state: AdminState; email: string }> {
+  const token = await decodeSessionJwt((await headers()).get("cookie"));
+  if (!token) return { state: "anonymous", email: "" };
+  if (!isAdminToken(token)) return { state: "forbidden", email: "" };
+  return { state: "admin", email: typeof token.email === "string" ? token.email : "" };
+}

@@ -2,6 +2,8 @@
    GET /api/admin/dashboard — données du tableau de bord CEO
 
    ?range=today|7d|30d|month|custom (&from=AAAA-MM-JJ&to=AAAA-MM-JJ)
+   &sections=kpis,funnel,… : seulement ce que la page affiche (toutes
+   si absent) ; seules les sources nécessaires sont interrogées.
    &fresh=1 pour ignorer le cache de 60 s (bouton « Actualiser »).
 
    Réservé à l'admin : `src/proxy.ts` filtre en amont, et la route
@@ -11,6 +13,7 @@
 import { isAdmin } from "@/lib/auth/admin-access";
 import { buildDashboard } from "@/lib/dashboard/build";
 import { RANGE_KEYS, resolvePeriod, type RangeKey } from "@/lib/dashboard/periods";
+import { isSectionKey, type SectionKey } from "@/lib/dashboard/types";
 
 export const dynamic = "force-dynamic";
 /* Jusqu'à quelques dizaines de pages Shopify sur une longue période. */
@@ -38,8 +41,18 @@ export async function GET(request: Request) {
     );
   }
 
+  const rawSections = url.searchParams.get("sections");
+  let sections: Set<SectionKey> | undefined;
+  if (rawSections !== null) {
+    const list = rawSections.split(",").filter(Boolean);
+    if (list.length === 0 || !list.every(isSectionKey)) {
+      return Response.json({ error: "Section inconnue." }, { status: 400, headers: PRIVATE });
+    }
+    sections = new Set(list as SectionKey[]);
+  }
+
   try {
-    const payload = await buildDashboard(period, url.searchParams.get("fresh") === "1");
+    const payload = await buildDashboard(period, url.searchParams.get("fresh") === "1", sections);
     return Response.json(payload, { headers: PRIVATE });
   } catch (err) {
     console.error("[admin/dashboard]", err);

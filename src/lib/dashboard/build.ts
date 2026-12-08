@@ -37,8 +37,10 @@ import type {
   ProductsData,
   Radar,
   Ratio,
+  SectionKey,
   SectionState,
 } from "@/lib/dashboard/types";
+import { SECTION_KEYS } from "@/lib/dashboard/types";
 
 /* ══════════════════════════════════════════════════════════════
    BUILD.EXE — assemble le tableau de bord à partir des sources
@@ -239,23 +241,38 @@ function lineRevenueOf(o: OrderRow): number {
 
 /* ══════════════════════════════════════════════════════════════════════ */
 
-export async function buildDashboard(period: Period, fresh = false): Promise<DashboardPayload> {
+/**
+ * `sections` : ce que la page affiche. Seules les sources nécessaires sont
+ * interrogées (une page Clientes ne lit ni Redis ni les paniers
+ * abandonnés). Absent : tout, comme avant le découpage en modules.
+ */
+export async function buildDashboard(
+  period: Period,
+  fresh = false,
+  sections?: ReadonlySet<SectionKey>,
+): Promise<DashboardPayload> {
   const now = Date.now();
   const shopifyOn = adminConfigured();
   const trafficOn = storeConfigured();
   const last30Start = now - 30 * DAY_MS;
 
+  const want = (k: SectionKey) => !sections || sections.has(k);
+  const needTraffic = trafficOn && (["kpis", "funnel", "cart", "products", "acquisition"] as const).some(want);
+  const needOrders = shopifyOn && SECTION_KEYS.some(want);
+  const needCatalogue = shopifyOn && (want("kpis") || want("cart") || want("products") || want("health"));
+  const needHealth = want("health");
+
   const [trafficR, ordersR, catalogueR, abandonedR, vitalsR, errorsR, adminPing, storefrontPing, storePing] =
     await Promise.all([
-      settle(trafficOn ? readTraffic(period) : null),
-      settle(shopifyOn ? fetchOrders(Math.min(period.prevStart, last30Start), Math.max(period.end, now), fresh) : null),
-      settle(shopifyOn ? fetchCatalogue(fresh) : null),
-      settle(shopifyOn ? fetchAbandoned(period.prevStart, period.end, fresh) : null),
-      settle(trafficOn ? readVitals() : null),
-      settle(trafficOn ? readErrors() : null),
-      settle(shopifyOn ? probeAdmin() : null),
-      settle(probeStorefront()),
-      settle(trafficOn ? pingStore() : null),
+      settle(needTraffic ? readTraffic(period) : null),
+      settle(needOrders ? fetchOrders(Math.min(period.prevStart, last30Start), Math.max(period.end, now), fresh) : null),
+      settle(needCatalogue ? fetchCatalogue(fresh) : null),
+      settle(shopifyOn && want("cart") ? fetchAbandoned(period.prevStart, period.end, fresh) : null),
+      settle(trafficOn && needHealth ? readVitals() : null),
+      settle(trafficOn && needHealth ? readErrors() : null),
+      settle(shopifyOn && needHealth ? probeAdmin() : null),
+      settle(needHealth ? probeStorefront() : null),
+      settle(trafficOn && needHealth ? pingStore() : null),
     ]);
 
   const traffic = trafficR?.ok ? trafficR.value : null;
@@ -267,12 +284,12 @@ export async function buildDashboard(period: Period, fresh = false): Promise<Das
   const notices: string[] = [];
   if (ordersData?.truncated) notices.push("Plus de 3 000 commandes sur la fenêtre : les totaux sont tronqués.");
   if (catalogue?.truncated) notices.push("Catalogue de plus de 5 000 fiches : le radar n'en voit qu'une partie.");
-  if (shopifyOn && period.prevStart < now - 60 * DAY_MS) {
+  if (needOrders && period.prevStart < now - 60 * DAY_MS) {
     notices.push(
       "Au-delà de 60 jours, Shopify ne renvoie les commandes qu'avec la portée read_all_orders : sans elle, les périodes anciennes paraissent vides.",
     );
   }
-  if (!trafficOn) notices.push(TRAFFIC_OFF);
+  if (!trafficOn && (["kpis", "funnel", "cart", "products", "acquisition"] as const).some(want)) notices.push(TRAFFIC_OFF);
 
   const all = ordersData?.orders ?? [];
   const inWindow = (o: OrderRow, a: number, b: number) => o.createdAt >= a && o.createdAt < b;
@@ -734,13 +751,13 @@ export async function buildDashboard(period: Period, fresh = false): Promise<Das
       ...(period.from ? { from: period.from, to: period.to } : {}),
     },
     currency,
-    kpis,
-    funnel,
-    cart,
-    products,
-    acquisition,
-    customers,
-    health,
+    ...(want("kpis") ? { kpis } : {}),
+    ...(want("funnel") ? { funnel } : {}),
+    ...(want("cart") ? { cart } : {}),
+    ...(want("products") ? { products } : {}),
+    ...(want("acquisition") ? { acquisition } : {}),
+    ...(want("customers") ? { customers } : {}),
+    ...(needHealth ? { health } : {}),
     notices,
   };
 }

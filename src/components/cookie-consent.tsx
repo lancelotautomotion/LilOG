@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { isAdminPath } from "@/lib/admin-path";
 import {
   BEVEL_IN,
   GRID_BG,
@@ -92,6 +94,10 @@ function Toggle({
 
 export function CookieConsent() {
   const consent = useConsent();
+  /* La console /admin ne charge ni GA ni le pixel Meta (voir analytics.tsx,
+     meta-pixel.tsx) : rien à y consentir, et la fenêtre y masquait les
+     chiffres. */
+  const onAdmin = isAdminPath(usePathname());
 
   /* `useConsent` s'appuie sur localStorage, illisible au rendu serveur :
      sans cette garde, la fenêtre s'afficherait une image durant à chaque
@@ -128,7 +134,7 @@ export function CookieConsent() {
     };
   }, [setPopHeight, hydrated, consent]);
 
-  if (!hydrated || consent) return null;
+  if (!hydrated || consent || onAdmin) return null;
 
   const decide = (choice: Consent) => {
     saveConsent(choice);

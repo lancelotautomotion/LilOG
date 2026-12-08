@@ -176,17 +176,26 @@ export interface Health {
   cancelledOrders: number | null;
 }
 
+/** Sections que l'API sait calculer ; une page n'en demande que ce qu'elle affiche. */
+export const SECTION_KEYS = ["kpis", "funnel", "cart", "products", "acquisition", "customers", "health"] as const;
+export type SectionKey = (typeof SECTION_KEYS)[number];
+
+export function isSectionKey(value: unknown): value is SectionKey {
+  return typeof value === "string" && (SECTION_KEYS as readonly string[]).includes(value);
+}
+
+/** Une section absente n'a pas été demandée. */
 export interface DashboardPayload {
   generatedAt: number;
   period: PeriodInfo;
   currency: string;
-  kpis: SectionState<Kpis>;
-  funnel: SectionState<Funnel>;
-  cart: SectionState<CartIntel>;
-  products: SectionState<ProductsData>;
-  acquisition: SectionState<Acquisition>;
-  customers: SectionState<Customers>;
-  health: Health;
+  kpis?: SectionState<Kpis>;
+  funnel?: SectionState<Funnel>;
+  cart?: SectionState<CartIntel>;
+  products?: SectionState<ProductsData>;
+  acquisition?: SectionState<Acquisition>;
+  customers?: SectionState<Customers>;
+  health?: Health;
   /** Avertissements globaux (historique de commandes limité, etc.). */
   notices: string[];
 }
