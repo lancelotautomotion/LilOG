@@ -2,6 +2,8 @@ import "server-only";
 import { adminConfigured, adminFetch } from "@/lib/shopify/admin";
 import { shopifyFetch } from "@/lib/shopify/client";
 import { SOURCE_ATTRIBUTE } from "@/lib/shopify/cart";
+import { resolveSizes } from "@/lib/sizes";
+import { parseMetafieldValue, variantSize, type CatalogueProduct } from "@/lib/ops/catalogue";
 
 /* ══════════════════════════════════════════════════════════════
    SHOPIFY_DATA.DLL — lectures Admin API pour le tableau de bord
@@ -93,7 +95,7 @@ async function paginate<N>(
   let after: string | null = null;
   const nodes: N[] = [];
 
-  for (let guard = 0; guard < 200; guard++) {
+  for (let guard = 0; guard < 600; guard++) {
     let conn: Conn<N>;
     try {
       conn = pick(await read<unknown>(build(first), { ...variables, after }));
@@ -280,23 +282,21 @@ export function fetchOrders(from: number, to: number, fresh = false): Promise<{ 
 
 /* ── Catalogue ────────────────────────────────────────────────────────── */
 
-export interface CatalogueProduct {
-  id: string;
-  handle: string;
-  title: string;
-  status: string;
-  createdAt: number;
-  publishedAt: number | null;
-  productType: string;
-  tags: string[];
-  image: string | null;
-  price: number | null;
-  totalInventory: number | null;
-  tracksInventory: boolean;
-  variants: { id: string; cost: number | null }[];
-}
+/* Une seule lecture du catalogue pour toute la console : radar, top
+   produits, inventaire et tâches partagent ce résultat (cache 10 min).
+   Ajouter un module ne doit jamais ajouter une deuxième pagination. */
+export type { CatalogueProduct, CatalogueVariant } from "@/lib/ops/catalogue";
 
-const productsQuery = (withCost: boolean) => (first: number) => /* GraphQL */ `
+const SIZE_KEYS = [
+  ["shopify", "size"],
+  ["custom", "taille"],
+  ["shopify", "clothing-size"],
+  ["shopify", "shoe-size"],
+] as const;
+
+const VARIANTS_READ = 10;
+
+const productsQuery = (withInventory: boolean) => (first: number) => /* GraphQL */ `
   query DashProducts($after: String) {
     products(first: ${first}, after: $after, sortKey: CREATED_AT, reverse: true) {
       pageInfo { hasNextPage endCursor }
@@ -308,21 +308,40 @@ const productsQuery = (withCost: boolean) => (first: number) => /* GraphQL */ `
         createdAt
         publishedAt
         productType
+        vendor
         tags
+        isGiftCard
         totalInventory
         tracksInventory
         featuredMedia { preview { image { url } } }
-        variants(first: 5) {
+        collections(first: 10) { nodes { handle } }
+        options { name values }
+        ${SIZE_KEYS.map(([ns, key], i) => `size${i}: metafield(namespace: "${ns}", key: "${key}") { value }`).join("\n        ")}
+        variants(first: ${VARIANTS_READ}) {
+          pageInfo { hasNextPage }
           nodes {
             id
+            title
+            sku
             price
-            ${withCost ? "inventoryItem { unitCost { amount } }" : ""}
+            selectedOptions { name value }
+            ${withInventory ? "inventoryQuantity inventoryItem { tracked unitCost { amount } }" : ""}
           }
         }
       }
     }
   }
 `;
+
+type RawVariant = {
+  id: string;
+  title: string;
+  sku: string | null;
+  price: string;
+  selectedOptions: { name: string; value: string }[];
+  inventoryQuantity?: number | null;
+  inventoryItem?: { tracked: boolean | null; unitCost: { amount: string } | null } | null;
+};
 
 type RawProduct = {
   id: string;
@@ -332,33 +351,151 @@ type RawProduct = {
   createdAt: string;
   publishedAt: string | null;
   productType: string;
+  vendor: string | null;
   tags: string[];
+  isGiftCard: boolean;
   totalInventory: number | null;
   tracksInventory: boolean;
   featuredMedia: { preview: { image: { url: string } | null } | null } | null;
-  variants: { nodes: { id: string; price: string; inventoryItem?: { unitCost: { amount: string } | null } | null }[] };
-};
+  collections: { nodes: { handle: string }[] };
+  options: { name: string; values: string[] | null }[] | null;
+  variants: { pageInfo: { hasNextPage: boolean }; nodes: RawVariant[] };
+} & Record<`size${0 | 1 | 2 | 3}`, { value: string } | null>;
 
-/* Le coût d'achat vit sur l'article de stock, qui demande read_inventory.
-   Sans cette portée, on lit le catalogue quand même, sans les coûts : la
-   marge devient indisponible, le reste du tableau de bord fonctionne. */
+/* Le stock par variante et le coût vivent sur l'article de stock, qui
+   demande read_inventory. Sans cette portée, on lit le catalogue quand
+   même : quantités au niveau de la fiche, coûts absents. */
 async function readCatalogue(): Promise<{ nodes: RawProduct[]; truncated: boolean; costs: boolean }> {
   const pick = (d: unknown) => (d as { products: Conn<RawProduct> }).products;
   try {
-    return { ...(await paginate<RawProduct>(productsQuery(true), {}, pick, 40, 5000)), costs: true };
+    return { ...(await paginate<RawProduct>(productsQuery(true), {}, pick, 20, 5000)), costs: true };
   } catch (err) {
     if (!(err instanceof ShopifyDataError) || err.kind !== "scope") throw err;
-    return { ...(await paginate<RawProduct>(productsQuery(false), {}, pick, 40, 5000)), costs: false };
+    return { ...(await paginate<RawProduct>(productsQuery(false), {}, pick, 20, 5000)), costs: false };
   }
 }
 
-export function fetchCatalogue(
-  fresh = false,
-): Promise<{ products: CatalogueProduct[]; truncated: boolean; costs: boolean }> {
+/* ── Libellés des tailles ─────────────────────────────────────────────
+   Les champs Taille de la taxonomie Shopify ne stockent pas « M » mais
+   une référence à un metaobject (« gid://shopify/Metaobject/… ») dont le
+   libellé se lit à part. Il n'y en a que quelques dizaines (XS, S, 38…) :
+   une requête `nodes` groupée suffit pour tout le catalogue. Elle demande
+   la portée read_metaobjects ; sans elle, la console reprend les tailles
+   que la vitrine sait déjà lire (fiches publiées seulement). */
+
+const labelsQuery = /* GraphQL */ `
+  query DashSizeLabels($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on Metaobject { id displayName field(key: "label") { value } }
+    }
+  }
+`;
+
+type RawLabel = { id?: string; displayName?: string | null; field?: { value: string | null } | null } | null;
+
+async function readSizeLabels(gids: string[]): Promise<Map<string, string>> {
+  const labels = new Map<string, string>();
+  for (let i = 0; i < gids.length; i += 100) {
+    let data: { nodes: RawLabel[] };
+    try {
+      data = await read<{ nodes: RawLabel[] }>(labelsQuery, { ids: gids.slice(i, i + 100) });
+    } catch (err) {
+      throw explain(err);
+    }
+    for (const n of data.nodes) {
+      const label = n?.field?.value || n?.displayName;
+      if (n?.id && label) labels.set(n.id, label);
+    }
+  }
+  return labels;
+}
+
+/** Tailles par handle, telles que la vitrine les lit (repli sans read_metaobjects). */
+async function storefrontSizes(): Promise<Map<string, string[]>> {
+  const { getAllProducts } = await import("@/lib/shopify/products");
+  const products = await getAllProducts();
+  return new Map(products.map((p) => [p.handle, p.sizes]));
+}
+
+export interface CatalogueRead {
+  products: CatalogueProduct[];
+  truncated: boolean;
+  /** Portée read_inventory accordée : stock par variante et coûts Shopify lus. */
+  costs: boolean;
+  /** Pourquoi une partie des tailles n'a pas pu être lue, s'il y a lieu. */
+  sizeNotice: string | null;
+}
+
+export function fetchCatalogue(fresh = false): Promise<CatalogueRead> {
   return cached("catalogue", 10 * 60_000, fresh, async () => {
     const { nodes, truncated, costs } = await readCatalogue();
-    const products = nodes.map((p): CatalogueProduct => {
-      const prices = p.variants.nodes.map((v) => Number(v.price)).filter((n) => Number.isFinite(n));
+
+    const raw = nodes.map((p) => ({
+      p,
+      metas: SIZE_KEYS.map((_, i) => parseMetafieldValue(p[`size${i as 0 | 1 | 2 | 3}`]?.value)),
+    }));
+    const gids = [...new Set(raw.flatMap((r) => r.metas.flatMap((m) => m.gids)))];
+
+    let labels: Map<string, string> | null = new Map();
+    let fallback: Map<string, string[]> | null = null;
+    let sizeNotice: string | null = null;
+    if (gids.length > 0) {
+      try {
+        labels = await readSizeLabels(gids);
+      } catch (err) {
+        labels = null;
+        sizeNotice =
+          err instanceof ShopifyDataError && err.kind === "scope"
+            ? "Tailles lues sur la vitrine : ajouter la portée read_metaobjects à l'appli Shopify pour lire aussi celles des brouillons."
+            : "Libellés de taille Shopify indisponibles : tailles lues sur la vitrine, brouillons sans taille.";
+        fallback = await storefrontSizes().catch(() => null);
+        if (!fallback) sizeNotice = "Tailles indisponibles : ni l'Admin Shopify ni la vitrine n'ont répondu.";
+      }
+    }
+
+    const products = raw.map(({ p, metas }): CatalogueProduct => {
+      let unreadable = false;
+      const metaLists = metas.map((m) => {
+        if (!labels) return m.texts;
+        const resolved = m.gids.map((g) => labels.get(g)).filter((v): v is string => Boolean(v));
+        if (resolved.length < m.gids.length) unreadable = true;
+        return [...m.texts, ...resolved];
+      });
+      if (!labels && metas.some((m) => m.gids.length > 0)) {
+        const shown = fallback?.get(p.handle);
+        if (shown) metaLists.unshift(shown);
+        else unreadable = true;
+      }
+      const resolved = resolveSizes({
+        metaLists,
+        options: (p.options ?? []).map((o) => ({ name: o.name, values: o.values ?? [] })),
+      });
+      if (resolved.sizes.length > 0 || resolved.oneSize) unreadable = false;
+
+      const single = p.variants.nodes.length === 1 && !p.variants.pageInfo.hasNextPage;
+      const variants = p.variants.nodes.map((v) => {
+        const cost = v.inventoryItem?.unitCost ? Number(v.inventoryItem.unitCost.amount) : NaN;
+        const price = Number(v.price);
+        const tracked = v.inventoryItem ? (v.inventoryItem.tracked ?? null) : single ? p.tracksInventory : null;
+        const quantity =
+          typeof v.inventoryQuantity === "number"
+            ? v.inventoryQuantity
+            : single && p.tracksInventory
+              ? p.totalInventory
+              : null;
+        return {
+          id: v.id,
+          title: v.title,
+          sku: v.sku || null,
+          price: Number.isFinite(price) ? price : null,
+          quantity,
+          tracked,
+          size: variantSize(v.selectedOptions ?? [], resolved),
+          cost: Number.isFinite(cost) && cost > 0 ? cost : null,
+        };
+      });
+      const prices = variants.map((v) => v.price).filter((n): n is number => n !== null);
+
       return {
         id: p.id,
         handle: p.handle,
@@ -367,18 +504,22 @@ export function fetchCatalogue(
         createdAt: Date.parse(p.createdAt),
         publishedAt: p.publishedAt ? Date.parse(p.publishedAt) : null,
         productType: p.productType,
+        vendor: p.vendor ?? "",
         tags: p.tags,
         image: p.featuredMedia?.preview?.image?.url ?? null,
         price: prices.length ? Math.min(...prices) : null,
         totalInventory: p.totalInventory,
         tracksInventory: p.tracksInventory,
-        variants: p.variants.nodes.map((v) => {
-          const cost = v.inventoryItem?.unitCost ? Number(v.inventoryItem.unitCost.amount) : NaN;
-          return { id: v.id, cost: Number.isFinite(cost) && cost > 0 ? cost : null };
-        }),
+        giftCard: p.isGiftCard,
+        collections: p.collections.nodes.map((c) => c.handle),
+        moreVariants: p.variants.pageInfo.hasNextPage,
+        sizes: resolved.sizes,
+        oneSize: resolved.oneSize,
+        sizeUnreadable: unreadable,
+        variants,
       };
     });
-    return { products, truncated, costs };
+    return { products, truncated, costs, sizeNotice };
   });
 }
 
