@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { connectTo, migrate, type Sql } from "./client";
 import { costEvents, costHistory, currentCosts, recordCosts } from "./costs";
 import { createLot, listLots, LotConflictError } from "./lots";
+import { createManualTask, listTasks, setTaskStatus, syncAutoTasks } from "./tasks";
+import type { Issue } from "@/lib/ops/tasks";
 import { MIGRATIONS } from "./migrations";
 
 /* Tests contre un vrai Postgres, lancés seulement si TEST_DATABASE_URL
@@ -98,5 +100,51 @@ describe.skipIf(!url)("base interne (Postgres réel)", () => {
     await expect(createLot(sql, { ...lot, label: "Doublon" }, parts, "a@x.fr")).rejects.toBeInstanceOf(LotConflictError);
     expect(await listLots(sql)).toHaveLength(1);
     expect((await costEvents(sql)).get("7")).toHaveLength(1);
+  });
+
+  it("tient les tâches automatiques à jour sans doublon, et garde les décisions", async () => {
+    const issue = (key: string, variantId: string): Issue => ({
+      key,
+      rule: "missing_cost",
+      productId: "100",
+      variantId,
+      handle: "h",
+      title: "Robe",
+      variant: null,
+      image: null,
+      status: "ACTIVE",
+      createdAt: 0,
+      priority: 2,
+      detail: null,
+      cost: null,
+      price: 30,
+    });
+    const a = issue("missing_cost:11", "11");
+    const b = issue("missing_cost:12", "12");
+
+    /* Deux rapprochements simultanés : une seule tâche par clé. */
+    await Promise.all([syncAutoTasks(sql, [a, b]), syncAutoTasks(sql, [a, b])]);
+    let tasks = await listTasks(sql, 0);
+    expect(tasks.filter((t) => t.kind === "auto").map((t) => t.key).sort()).toEqual([a.key, b.key]);
+    expect(await syncAutoTasks(sql, [a, b])).toEqual({ create: [], reopen: [], resolve: [] });
+
+    /* b corrigé : fermée d'elle-même. a ignorée : le reste. */
+    const idA = tasks.find((t) => t.key === a.key)?.id as string;
+    expect(await setTaskStatus(sql, idA, "done", "a@x.fr")).toBe(false);
+    expect(await setTaskStatus(sql, idA, "dismissed", "a@x.fr")).toBe(true);
+    expect(await syncAutoTasks(sql, [a])).toMatchObject({ resolve: [b.key] });
+    tasks = await listTasks(sql, 0);
+    expect(tasks.find((t) => t.key === b.key)).toMatchObject({ status: "done", resolvedBy: "auto" });
+    expect(tasks.find((t) => t.key === a.key)).toMatchObject({ status: "dismissed", resolvedBy: "a@x.fr" });
+
+    /* b revient : rouverte, pas recréée. */
+    expect(await syncAutoTasks(sql, [a, b])).toMatchObject({ create: [], reopen: [b.key] });
+    expect((await listTasks(sql, 0)).find((t) => t.key === b.key)).toMatchObject({ status: "open", reopened: 1 });
+
+    /* Tâche manuelle : créée, faite, reprise. */
+    const id = await createManualTask(sql, { title: "Shooting", detail: null, priority: 1, dueOn: "2026-12-20" }, "a@x.fr");
+    expect(await setTaskStatus(sql, id, "done", "a@x.fr")).toBe(true);
+    expect((await listTasks(sql, 0)).find((t) => t.id === id)).toMatchObject({ status: "done", dueOn: "2026-12-20" });
+    expect(await setTaskStatus(sql, id, "open", "a@x.fr")).toBe(true);
   });
 });

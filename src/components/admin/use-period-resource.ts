@@ -39,7 +39,10 @@ export interface PeriodResource<T> {
   refreshing: boolean;
   /** Échec sans aucune donnée à montrer. */
   fatal: string | null;
+  /** Relit en ignorant les caches Shopify (bouton « Actualiser »). */
   refresh: () => void;
+  /** Relit avec les caches (après une saisie dans la console). */
+  reload: () => void;
 }
 
 /** `url` : adresse complète de la ressource, période comprise ; elle sert de clé de cache. */
@@ -81,6 +84,10 @@ export function usePeriodResource<T>(url: string): PeriodResource<T> {
     });
   };
 
+  const reload = () => {
+    load<T>(url, false).then((entry) => store(url, entry));
+  };
+
   const current = entries[url];
   const fallback = Object.values(entries)
     .filter((e) => e.payload)
@@ -95,5 +102,6 @@ export function usePeriodResource<T>(url: string): PeriodResource<T> {
     refreshing: refreshing === url,
     fatal,
     refresh,
+    reload,
   };
 }

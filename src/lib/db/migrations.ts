@@ -77,4 +77,32 @@ export const MIGRATIONS: Migration[] = [
       `alter table cost_entries add constraint cost_entries_lot_fk foreign key (lot_id) references purchase_lots (id)`,
     ],
   },
+  {
+    version: 3,
+    name: "tasks",
+    statements: [
+      /* Tâches : automatiques (une par signalement, clé « règle:pièce »,
+         unique : jamais deux fois la même) et manuelles. On ne supprime
+         rien : une tâche se ferme, s'ignore ou se rouvre. */
+      `create table if not exists tasks (
+        id bigserial primary key,
+        key text not null unique check (length(key) between 1 and 120),
+        kind text not null check (kind in ('auto', 'manual')),
+        rule text check (rule is null or length(rule) <= 40),
+        product_id text check (product_id is null or product_id ~ '^[0-9]{1,20}$'),
+        variant_id text check (variant_id is null or variant_id ~ '^[0-9]{1,20}$'),
+        title text not null check (length(title) between 1 and 300),
+        detail text check (detail is null or length(detail) <= 500),
+        priority smallint not null default 2 check (priority between 1 and 3),
+        due_on date,
+        status text not null default 'open' check (status in ('open', 'done', 'dismissed')),
+        created_by text not null,
+        created_at timestamptz not null default now(),
+        resolved_by text,
+        resolved_at timestamptz,
+        reopened integer not null default 0 check (reopened >= 0)
+      )`,
+      `create index if not exists tasks_status_idx on tasks (kind, status)`,
+    ],
+  },
 ];
