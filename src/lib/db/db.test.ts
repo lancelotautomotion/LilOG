@@ -5,6 +5,7 @@ import { createLot, listLots, LotConflictError } from "./lots";
 import { createManualTask, listTasks, setTaskStatus, syncAutoTasks } from "./tasks";
 import type { Issue } from "@/lib/ops/tasks";
 import { MIGRATIONS } from "./migrations";
+import { claimPendingEvents, finishEvents, markChanged, readChangeFloors, recordWebhook, webhookStats } from "./sync";
 
 /* Tests contre un vrai Postgres, lancés seulement si TEST_DATABASE_URL
    désigne une base de test jetable (elle est vidée au début). */
@@ -146,5 +147,44 @@ describe.skipIf(!url)("base interne (Postgres réel)", () => {
     expect(await setTaskStatus(sql, id, "done", "a@x.fr")).toBe(true);
     expect((await listTasks(sql, 0)).find((t) => t.id === id)).toMatchObject({ status: "done", dueOn: "2026-12-20" });
     expect(await setTaskStatus(sql, id, "open", "a@x.fr")).toBe(true);
+  });
+  it("journalise chaque webhook une fois, regroupe leur traitement et en tire la santé", async () => {
+    const ev = (eventId: string, topic: string, status: "pending" | "ignored" = "pending") => ({
+      eventId,
+      topic,
+      triggeredAt: Date.parse("2026-12-08T10:00:00Z"),
+      shop: null,
+      resourceId: "8123",
+      status,
+    });
+    expect(await webhookStats(sql)).toMatchObject({ day: 0, lastAt: null });
+
+    expect(await recordWebhook(sql, ev("e1", "products/create"))).toBe(true);
+    /* Même événement relivré par Shopify : aucun effet. */
+    expect(await recordWebhook(sql, ev("e1", "products/create"))).toBe(false);
+    expect(await recordWebhook(sql, ev("e2", "orders/create"))).toBe(true);
+    expect(await recordWebhook(sql, ev("e3", "customers/create", "ignored"))).toBe(true);
+
+    /* Le plancher ne recule jamais. */
+    const t = new Date("2026-12-08T10:00:05Z");
+    await markChanged(sql, ["catalogue", "orders"], t);
+    await markChanged(sql, ["catalogue"], new Date("2026-12-08T09:00:00Z"));
+    expect(await readChangeFloors(sql)).toEqual({ catalogue: t.getTime(), orders: t.getTime() });
+
+    /* Deux instances en même temps : chaque événement n'est pris qu'une fois. */
+    const [a, b] = await Promise.all([claimPendingEvents(sql), claimPendingEvents(sql)]);
+    expect([...a, ...b].sort()).toEqual(["e1", "e2"]);
+    expect(await claimPendingEvents(sql)).toEqual([]);
+    await finishEvents(sql, ["e1"], "done", null);
+    await finishEvents(sql, ["e2"], "failed", "Catalogue Shopify illisible");
+
+    expect(await webhookStats(sql)).toMatchObject({
+      day: 3,
+      failed: 1,
+      stuck: 0,
+      lastFailure: "Catalogue Shopify illisible",
+    });
+    const [row] = await sql`select status, processed_at from webhook_events where event_id = 'e3'`;
+    expect(row).toMatchObject({ status: "ignored", processed_at: null });
   });
 });

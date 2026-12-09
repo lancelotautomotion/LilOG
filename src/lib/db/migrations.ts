@@ -105,4 +105,33 @@ export const MIGRATIONS: Migration[] = [
       `create index if not exists tasks_status_idx on tasks (kind, status)`,
     ],
   },
+  {
+    version: 4,
+    name: "webhooks",
+    statements: [
+      /* Journal des webhooks Shopify : dédoublonnage (une livraison
+         répétée garde le même identifiant d'événement) et santé. Aucun
+         corps n'est conservé : une commande contient des données
+         personnelles. */
+      `create table if not exists webhook_events (
+        event_id text primary key check (length(event_id) between 1 and 100),
+        topic text not null check (length(topic) between 1 and 61),
+        resource_id text check (resource_id is null or resource_id ~ '^[0-9]{1,20}$'),
+        triggered_at timestamptz,
+        received_at timestamptz not null default now(),
+        status text not null check (status in ('pending', 'processing', 'done', 'failed', 'ignored')),
+        detail text check (detail is null or length(detail) <= 300),
+        processed_at timestamptz
+      )`,
+      `create index if not exists webhook_events_received_idx on webhook_events (received_at)`,
+      `create index if not exists webhook_events_open_idx on webhook_events (status)
+        where status in ('pending', 'processing')`,
+      /* Dernier changement signalé par Shopify, par périmètre : un cache
+         plus ancien est périmé, sur toutes les instances. */
+      `create table if not exists sync_state (
+        scope text primary key check (scope in ('catalogue', 'orders')),
+        changed_at timestamptz not null
+      )`,
+    ],
+  },
 ];

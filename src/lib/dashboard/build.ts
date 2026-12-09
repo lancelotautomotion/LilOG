@@ -27,6 +27,11 @@ import { summarizeSales, type SaleLine } from "@/lib/ops/finance";
 import { currentCost } from "@/lib/ops/cost-timeline";
 import { dormantStock } from "@/lib/ops/dormant";
 import { stockLines } from "@/lib/ops/inventory";
+import { webhookCheck } from "@/lib/ops/webhooks";
+import { db, dbConfigured } from "@/lib/db/client";
+import { webhookStats } from "@/lib/db/sync";
+import { DB_OFF_NOTICE } from "@/lib/admin/internal-costs";
+import { webhookSecrets } from "@/lib/shopify/webhook-secrets";
 import type {
   Acquisition,
   CartIntel,
@@ -81,6 +86,14 @@ function errorMessage(err: unknown): string {
   if (err instanceof ShopifyDataError) return err.message;
   const msg = err instanceof Error ? err.message : String(err);
   return msg.length > 220 ? msg.slice(0, 220) + "…" : msg;
+}
+
+/** Aller-retour vers la base interne, connexion établie. */
+async function pingDb(): Promise<number> {
+  const sql = await db();
+  const t0 = Date.now();
+  await sql`select 1`;
+  return Date.now() - t0;
 }
 
 const SHOPIFY_OFF = "Accès Admin Shopify non configuré : SHOPIFY_ADMIN_CLIENT_ID et SHOPIFY_ADMIN_CLIENT_SECRET dans Vercel.";
@@ -253,8 +266,21 @@ export async function buildDashboard(
   const needCatalogue = shopifyOn && (want("kpis") || want("cart") || want("products") || want("health"));
   const needHealth = want("health");
 
-  const [trafficR, ordersR, catalogueR, abandonedR, vitalsR, errorsR, adminPing, storefrontPing, storePing, bookR] =
-    await Promise.all([
+  const dbOn = dbConfigured();
+  const [
+    trafficR,
+    ordersR,
+    catalogueR,
+    abandonedR,
+    vitalsR,
+    errorsR,
+    adminPing,
+    storefrontPing,
+    storePing,
+    bookR,
+    dbPing,
+    hooksR,
+  ] = await Promise.all([
       settle(needTraffic ? readTraffic(period) : null),
       settle(needOrders ? fetchOrders(Math.min(period.prevStart, last30Start), Math.max(period.end, now), fresh) : null),
       settle(needCatalogue ? fetchCatalogue(fresh) : null),
@@ -265,6 +291,8 @@ export async function buildDashboard(
       settle(needHealth ? probeStorefront() : null),
       settle(trafficOn && needHealth ? pingStore() : null),
       settle(shopifyOn && (want("kpis") || want("products")) ? loadCostBook() : null),
+      settle(dbOn && needHealth ? pingDb() : null),
+      settle(dbOn && needHealth ? db().then(webhookStats) : null),
     ]);
 
   const traffic = trafficR?.ok ? trafficR.value : null;
@@ -703,6 +731,7 @@ export async function buildDashboard(
     check("storefront", "Shopify Storefront API (vitrine, panier)", true, storefrontPing, "", 1200),
     check("admin", "Shopify Admin API (commandes, stock)", shopifyOn, adminPing, SHOPIFY_OFF, 1500),
     check("redis", "Stockage mesure first-party (Redis)", trafficOn, storePing, TRAFFIC_OFF, 400),
+    check("db", "Base interne (coûts, lots, tâches)", dbOn, dbPing, DB_OFF_NOTICE, 800),
     {
       key: "ga",
       label: "Google Analytics 4",
@@ -711,11 +740,26 @@ export async function buildDashboard(
     },
     {
       key: "sync",
-      label: "Synchronisation des données",
+      label: "Synchronisation Shopify → console",
       status: shopifyOn && ordersR?.ok ? "ok" : shopifyOn ? "down" : "off",
       detail:
-        "Lecture directe de Shopify à chaque chargement (cache 60 s) : pas de webhook ni de copie à resynchroniser." +
+        "Lecture directe de Shopify, sans copie à resynchroniser : cache de 60 s (commandes) et de 10 min (catalogue), " +
+        "périmé dès qu'un webhook signale un changement. Coûts, lots et tâches vivent dans la base interne : " +
+        "Shopify ne les écrase jamais." +
         (lastOrderAt ? ` Dernière commande il y a ${daysAgo(lastOrderAt)} j.` : ""),
+    },
+    {
+      key: "webhooks",
+      label: "Webhooks Shopify (fiches, commandes, remboursements)",
+      ...webhookCheck(
+        {
+          secret: webhookSecrets().length > 0,
+          db: dbOn,
+          stats: hooksR?.ok ? hooksR.value : null,
+          error: hooksR ? !hooksR.ok : false,
+        },
+        now,
+      ),
     },
   ];
   if (lastProductAt) {

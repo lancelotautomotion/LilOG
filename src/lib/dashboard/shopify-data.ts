@@ -3,6 +3,8 @@ import { adminConfigured, adminFetch } from "@/lib/shopify/admin";
 import { shopifyFetch } from "@/lib/shopify/client";
 import { SOURCE_ATTRIBUTE } from "@/lib/shopify/cart";
 import { resolveSizes } from "@/lib/sizes";
+import { changeFloor } from "@/lib/dashboard/change-floor";
+import type { ChangeScope } from "@/lib/ops/webhooks";
 import { parseMetafieldValue, variantSize, type CatalogueProduct } from "@/lib/ops/catalogue";
 
 /* ══════════════════════════════════════════════════════════════
@@ -118,14 +120,31 @@ async function paginate<N>(
 
 const memo = new Map<string, { at: number; value: Promise<unknown> }>();
 
-function cached<T>(key: string, ttlMs: number, fresh: boolean, fn: () => Promise<T>): Promise<T> {
-  const hit = memo.get(key);
-  if (!fresh && hit && Date.now() - hit.at < ttlMs) return hit.value as Promise<T>;
-  const value = fn();
-  memo.set(key, { at: Date.now(), value });
-  value.catch(() => memo.delete(key));
-  if (memo.size > 50) memo.delete(memo.keys().next().value as string);
-  return value;
+/**
+ * Lecture mémorisée `ttlMs` sur l'instance. Avec un périmètre, une entrée
+ * antérieure au dernier changement signalé par webhook est périmée
+ * (voir @/lib/dashboard/change-floor) : le plancher n'est consulté que
+ * lorsqu'il y a une entrée à valider.
+ */
+function cached<T>(key: string, ttlMs: number, fresh: boolean, fn: () => Promise<T>, scope?: ChangeScope): Promise<T> {
+  const start = (): Promise<T> => {
+    const value = fn();
+    memo.set(key, { at: Date.now(), value });
+    value.catch(() => {
+      if (memo.get(key)?.value === value) memo.delete(key);
+    });
+    if (memo.size > 50) memo.delete(memo.keys().next().value as string);
+    return value;
+  };
+  const valid = (floor: number) => {
+    const hit = memo.get(key);
+    return hit && hit.at >= floor && Date.now() - hit.at < ttlMs ? (hit.value as Promise<T>) : null;
+  };
+  if (fresh) return start();
+  const hit = valid(0);
+  if (!hit) return start();
+  if (!scope) return hit;
+  return changeFloor(scope).then((floor) => valid(floor) ?? start());
 }
 
 const money = (m: { shopMoney: { amount: string } } | null | undefined) => Number(m?.shopMoney.amount ?? 0) || 0;
@@ -282,7 +301,7 @@ export function fetchOrders(from: number, to: number, fresh = false): Promise<{ 
       3000,
     );
     return { orders: nodes.filter((o) => !o.test).map(mapOrder), truncated };
-  });
+  }, "orders");
 }
 
 /* ── Remboursements ───────────────────────────────────────────────────── */
@@ -358,7 +377,7 @@ export function fetchRefunds(orderIds: readonly string[], fresh = false): Promis
       }
     }
     return out;
-  });
+  }, "orders");
 }
 
 /* ── Catalogue ────────────────────────────────────────────────────────── */
@@ -524,7 +543,7 @@ export function fetchCatalogue(fresh = false): Promise<CatalogueRead> {
     const { nodes, truncated, costs } = await readCatalogue();
     const { products, sizeNotice } = await toCatalogue(nodes);
     return { products, truncated, costs, sizeNotice };
-  });
+  }, "catalogue");
 }
 
 /**
@@ -553,7 +572,7 @@ export function fetchProduct(id: string, fresh = false): Promise<{ product: Cata
     if (!node) return { product: null, costs };
     const { products } = await toCatalogue([node]);
     return { product: products[0] ?? null, costs };
-  });
+  }, "catalogue");
 }
 
 /** Fiches brutes → forme commune, tailles résolues (libellés de metaobjects compris). */
