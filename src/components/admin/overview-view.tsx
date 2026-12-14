@@ -135,7 +135,6 @@ function StockTiles({ p, currency }: { p: OverviewPayload; currency: string }) {
           <CockpitTile
             label="Pièces en stock"
             value={fmtInt(st.data.pieces)}
-            sub={<>{fmtInt(st.data.references)} références en vente</>}
             href="/admin/stock"
           />
           <CockpitTile

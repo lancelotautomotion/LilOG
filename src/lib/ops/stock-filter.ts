@@ -14,7 +14,7 @@ export type StateFilter = (typeof STATE_FILTERS)[number];
 export const STATE_LABELS: Record<StateFilter, string> = {
   stock: "En stock",
   draft: "En préparation",
-  untracked: "Quantité non suivie",
+  untracked: "Vendable 2×",
   sold: "Vendues",
   all: "Tout",
 };

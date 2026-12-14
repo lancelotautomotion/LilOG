@@ -76,7 +76,7 @@ export async function buildStock(fresh = false): Promise<StockPayload> {
   if (catalogue.truncated) notices.push("Catalogue de plus de 5 000 fiches : l'inventaire n'en montre qu'une partie.");
   if (!catalogue.costs) {
     notices.push(
-      "Quantités lues au niveau de la fiche : ajouter la portée read_inventory à l'appli Shopify pour le détail par variante.",
+      "Quantités lues au niveau de la fiche : ajouter la portée read_inventory à l'appli Shopify pour savoir quelles pièces sont vendues.",
     );
   }
   if (catalogue.sizeNotice) notices.push(catalogue.sizeNotice);

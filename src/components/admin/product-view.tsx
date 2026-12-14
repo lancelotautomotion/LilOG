@@ -94,7 +94,7 @@ export function ProductView({ email, detail }: { email: string; detail: ProductD
         </div>
       </Card>
 
-      <Panel title="COST.REG — Coût d'achat par variante" icon="🧾" state={{ status: "ok", data: lines }}>
+      <Panel title="COST.REG — Coût d'achat" icon="🧾" state={{ status: "ok", data: lines }}>
         {(rows) => (
           <>
             <div className="overflow-x-auto">
@@ -103,13 +103,10 @@ export function ProductView({ email, detail }: { email: string; detail: ProductD
                 <thead>
                   <tr className="border-b-2 border-[#d6d2e6] text-[0.75rem] tracking-[0.08em] text-[#5b2fb8] uppercase">
                     <th scope="col" className="py-2 pr-3">
-                      Variante
+                      Pièce
                     </th>
                     <th scope="col" className="px-2 py-2">
                       Taille
-                    </th>
-                    <th scope="col" className="px-2 py-2 text-right">
-                      Qté
                     </th>
                     <th scope="col" className="px-2 py-2 text-right">
                       Prix
@@ -134,10 +131,12 @@ export function ProductView({ email, detail }: { email: string; detail: ProductD
                       <tr key={l.variantId} className="border-b border-[#ece9f5]">
                         <td className="py-2 pr-3 font-bold text-[#1e1640]">
                           {l.variant ?? "Pièce unique"}
+                          {l.quantity !== null && l.quantity > 1 && (
+                            <span className="ml-1.5 font-normal text-[#6b6785]">×{l.quantity}</span>
+                          )}
                           {l.sku && <span className="block text-[0.75rem] font-normal text-[#6b6785]">{l.sku}</span>}
                         </td>
                         <td className="px-2 py-2">{l.size ?? <span style={{ color: BAD }}>?</span>}</td>
-                        <td className="px-2 py-2 text-right tabular-nums">{l.quantity ?? "?"}</td>
                         <td className="px-2 py-2 text-right tabular-nums">{fmtMoney(l.price, currency, true)}</td>
                         <td className="px-2 py-2 text-right tabular-nums">
                           {l.cost === null ? (

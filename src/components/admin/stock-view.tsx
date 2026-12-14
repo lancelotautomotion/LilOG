@@ -81,12 +81,7 @@ function StockTiles({ s, currency, hasCosts }: { s: StockSummary; currency: stri
       <CockpitTile
         label="Pièces en stock"
         value={fmtInt(s.pieces)}
-        sub={
-          <>
-            {fmtInt(s.references)} référence{s.references > 1 ? "s" : ""}
-            {s.variants !== s.references && <> · {fmtInt(s.variants)} variantes</>}
-          </>
-        }
+        sub={s.pieces > s.references ? <>dont {fmtInt(s.pieces - s.references)} exemplaire(s) en plus (bagues)</> : undefined}
       />
       <CockpitTile
         label="Valeur commerciale"
@@ -132,8 +127,7 @@ function StockTiles({ s, currency, hasCosts }: { s: StockSummary; currency: stri
           sub={
             s.missingCostPieces > 0 ? (
               <>
-                pièce(s) sur {fmtInt(s.missingCostReferences)} fiche(s) · {fmtMoney(s.missingCostValue, currency)} de
-                stock à valoriser
+                pièce(s) · {fmtMoney(s.missingCostValue, currency)} de stock à valoriser
               </>
             ) : s.pieces > 0 ? (
               <span style={{ color: GOOD }}>✓ tout le stock a un coût d&apos;achat</span>
@@ -295,7 +289,7 @@ function SizeMatrix({
 const STATE_BADGE: Record<StockLine["state"], { label: string; bg: string; fg: string }> = {
   stock: { label: "en stock", bg: "#e3f7ec", fg: "#0b6b3d" },
   draft: { label: "brouillon", bg: "#efe9ff", fg: "#3b1d8f" },
-  untracked: { label: "non suivie", bg: "#fff8dc", fg: "#5c4300" },
+  untracked: { label: "vendable 2×", bg: "#fff8dc", fg: "#5c4300" },
   sold: { label: "vendue", bg: "#f1f0f5", fg: "#5b5872" },
 };
 
@@ -394,7 +388,8 @@ function Inventory({
                 {l.variant && <span className="font-normal text-[#6b6785]"> · {l.variant}</span>}
               </p>
               <p className={`${MONO} text-[0.8125rem] text-[#4a4566]`}>
-                {categoryLabel(l.category)} · T. <SizeText size={l.size} /> · qté {l.quantity ?? "?"} · {l.ageDays} j
+                {categoryLabel(l.category)} · T. <SizeText size={l.size} />
+                {l.quantity !== null && l.quantity > 1 && <> · ×{l.quantity}</>} · {l.ageDays} j
               </p>
               <p className={`${MONO} text-[0.875rem] text-[#1e1640]`}>
                 {money(l.price, currency)}
@@ -413,7 +408,7 @@ function Inventory({
       {/* Écran large : tableau. */}
       <div className="hidden overflow-x-auto md:block">
         <table className={`${MONO} w-full border-collapse text-left text-[0.875rem]`}>
-          <caption className="sr-only">Inventaire détaillé, une ligne par variante</caption>
+          <caption className="sr-only">Inventaire détaillé, une ligne par pièce</caption>
           <thead>
             <tr className="border-b-2 border-[#d6d2e6] text-[0.75rem] tracking-[0.08em] text-[#5b2fb8] uppercase">
               <th scope="col" className="py-2 pr-3">
@@ -424,9 +419,6 @@ function Inventory({
               </th>
               <th scope="col" className="px-2 py-2">
                 Taille
-              </th>
-              <th scope="col" className="px-2 py-2 text-right">
-                Qté
               </th>
               <th scope="col" className="px-2 py-2 text-right">
                 Prix
@@ -467,11 +459,13 @@ function Inventory({
                     </div>
                   </td>
                   <td className="px-2 py-1.5 whitespace-nowrap text-[#4a4566]">{categoryLabel(l.category)}</td>
-                  <td className="px-2 py-1.5 font-bold text-[#1e1640]">
+                  <td className="px-2 py-1.5 font-bold whitespace-nowrap text-[#1e1640]">
                     <SizeText size={l.size} />
-                  </td>
-                  <td className="px-2 py-1.5 text-right tabular-nums">
-                    {l.quantity ?? <span title="non suivie">?</span>}
+                    {l.quantity !== null && l.quantity > 1 && (
+                      <span className="ml-1.5 font-normal text-[#6b6785]" title={`${l.quantity} exemplaires`}>
+                        ×{l.quantity}
+                      </span>
+                    )}
                   </td>
                   <td className="px-2 py-1.5 text-right whitespace-nowrap tabular-nums">{money(l.price, currency)}</td>
                   <td className="px-2 py-1.5 text-right whitespace-nowrap tabular-nums">
@@ -741,7 +735,7 @@ export function StockView({ email, initial }: { email: string; initial: StockFil
               />
               <Signal
                 count={all.untrackedReferences}
-                label="fiche(s) à quantité non suivie"
+                label="pièce(s) vendable(s) deux fois (stock non suivi)"
                 active={filter.state === "untracked"}
                 onClick={() => update({ state: "untracked", cat: null, size: null })}
               />
@@ -775,9 +769,9 @@ export function StockView({ email, initial }: { email: string; initial: StockFil
                   <FilterBar filter={filter} update={update} sizes={sizeOptions} counts={counts} />
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
                     <p className={`${MONO} text-[0.8125rem] text-[#6b6785]`}>
-                      {fmtInt(data.length)} ligne{data.length > 1 ? "s" : ""} · une par variante
+                      {fmtInt(data.length)} pièce{data.length > 1 ? "s" : ""}
                       {filter.state === "untracked" &&
-                        " · Shopify ne suit pas la quantité de ces fiches : elle reste inconnue"}
+                        " · Shopify ne suit pas le stock de ces pièces : elles restent en vente après un achat. Dans Shopify : Stock → « Suivre la quantité », quantité 1"}
                     </p>
                     <PlasticButton
                       active={editing}

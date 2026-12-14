@@ -523,17 +523,17 @@ function DormantCard({ d, costs, currency }: { d: DormantStock; costs: boolean; 
       <p className={`${MONO} text-[0.8125rem] text-[#6b6785]`}>
         En ligne depuis plus de 30 j, aucune vente sur 30 j :{" "}
         <b className="text-[#1e1640]">
-          {fmtInt(d.references)} fiche{d.references > 1 ? "s" : ""} · {fmtInt(d.units)} pièce{d.units > 1 ? "s" : ""} ·{" "}
+          {fmtInt(d.units)} pièce{d.units > 1 ? "s" : ""} ·{" "}
           {m(d.commercialValue)} au prix
         </b>
         {costs && d.costedReferences > 0 && (
           <>
             {" "}
             · <b className="text-[#1e1640]">{m(d.costValue)} au coût</b> ({fmtInt(d.costedReferences)}/{fmtInt(d.references)}{" "}
-            fiches) · marge potentielle {m(d.potentialMargin)}
+            pièces au coût connu) · marge potentielle {m(d.potentialMargin)}
           </>
         )}
-        {d.untracked > 0 && <> · {fmtInt(d.untracked)} fiche(s) à quantité non suivie, non valorisée(s)</>}
+        {d.untracked > 0 && <> · {fmtInt(d.untracked)} pièce(s) au stock non suivi, non valorisée(s)</>}
       </p>
       {d.byCategory.length > 1 && (
         <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Stock dormant par rayon">

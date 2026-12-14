@@ -56,8 +56,8 @@ export const RULES: Record<RuleId, Rule> = {
     priority: 1,
   },
   untracked: {
-    label: "Quantité non suivie par Shopify",
-    action: "Activer le suivi du stock (quantité 1) dans Shopify",
+    label: "Pièce vendable deux fois",
+    action: "Dans Shopify : Stock → « Suivre la quantité », quantité 1",
     why: "Sans suivi, une pièce unique peut être vendue deux fois.",
     where: "shopify",
     priority: 1,

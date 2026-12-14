@@ -187,7 +187,7 @@ export async function buildTasks(fresh = false): Promise<TasksPayload> {
       alerts.push({
         key: "inventory",
         level: "warning",
-        title: "Stock par variante illisible",
+        title: "Stock des pièces illisible",
         detail:
           "Portée read_inventory manquante sur l'appli Shopify : le suivi des quantités n'est pas vérifié et les pièces vendues ne se distinguent pas.",
         href: SANTE,
