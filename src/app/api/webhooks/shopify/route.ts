@@ -31,6 +31,7 @@ import {
   verifyShopifyHmac,
   webhookMeta,
 } from "@/lib/ops/webhooks";
+import { ownShopDomain } from "@/lib/shopify/shop-domain";
 import { webhookSecrets } from "@/lib/shopify/webhook-secrets";
 
 export const dynamic = "force-dynamic";
@@ -75,7 +76,13 @@ export async function POST(request: Request) {
 
   const meta = webhookMeta((name) => request.headers.get(name));
   if (!meta) return reply(400);
-  if (!shopMatches(meta.shop, process.env.SHOPIFY_STORE_DOMAIN)) return reject("shop", request);
+  /* SHOPIFY_STORE_DOMAIN peut être l'ancien domaine myshopify d'une
+     boutique renommée : on compare alors au domaine actuel, lu dans Shopify. */
+  if (
+    !shopMatches(meta.shop, process.env.SHOPIFY_STORE_DOMAIN) &&
+    !(meta.shop !== null && meta.shop === (await ownShopDomain()))
+  )
+    return reject("shop", request);
 
   /* Sans base, rien à journaliser ni à aligner : accusé de réception,
      pour que Shopify ne réessaie pas en vain. */
