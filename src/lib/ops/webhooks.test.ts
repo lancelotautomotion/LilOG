@@ -122,6 +122,7 @@ describe("webhookCheck", () => {
     stuck: 0,
     lastAt: now - 4 * 60_000,
     lastTopic: "products/update",
+    rejected: null,
     ...s,
   });
 
@@ -146,6 +147,49 @@ describe("webhookCheck", () => {
     expect(failed.detail).toContain("2 traitements en échec");
     expect(failed.detail).toContain("Catalogue Shopify illisible");
     expect(webhookCheck({ secret: true, db: true, stats: stats({ stuck: 1 }), error: false }, now).status).toBe("warn");
+  });
+
+  it("distingue un refus de signature d'un abonnement manquant", () => {
+    const rejected = { reason: "signature" as const, at: now - 2 * 60_000, topic: "products/update" };
+    const never = webhookCheck({ secret: true, db: true, stats: stats({ lastAt: null, rejected }), error: false }, now);
+    expect(never.status).toBe("down");
+    expect(never.detail).toContain("signature ne correspond");
+    expect(never.detail).toContain("SHOPIFY_ADMIN_CLIENT_SECRET");
+    expect(never.detail).toContain("dernier refus : products/update il y a 2 min");
+    const legacy = webhookCheck(
+      { secret: true, db: true, stats: stats({ lastAt: null, rejected }), error: false, legacyToken: true },
+      now,
+    );
+    expect(legacy.detail).toContain("SHOPIFY_WEBHOOK_SECRET");
+    const shop = webhookCheck(
+      {
+        secret: true,
+        db: true,
+        stats: stats({ lastAt: null, rejected: { ...rejected, reason: "shop" } }),
+        error: false,
+      },
+      now,
+    );
+    expect(shop.detail).toContain("SHOPIFY_STORE_DOMAIN");
+    /* Une livraison acceptée depuis efface l'alerte ; un vieux refus aussi. */
+    expect(webhookCheck({ secret: true, db: true, stats: stats({ rejected }), error: false }, now).status).toBe("down");
+    expect(
+      webhookCheck(
+        { secret: true, db: true, stats: stats({ rejected: { ...rejected, at: now - 3_600_000 } }), error: false },
+        now,
+      ).status,
+    ).toBe("ok");
+    expect(
+      webhookCheck(
+        {
+          secret: true,
+          db: true,
+          stats: stats({ lastAt: null, rejected: { ...rejected, at: now - 8 * 86_400_000 } }),
+          error: false,
+        },
+        now,
+      ).status,
+    ).toBe("warn");
   });
 
   it("résume l'activité quand tout va bien", () => {

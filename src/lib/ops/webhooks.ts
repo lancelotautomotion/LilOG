@@ -129,7 +129,12 @@ export interface WebhookStats {
   stuck: number;
   lastAt: number | null;
   lastTopic: string | null;
+  /** Dernière livraison refusée, tous motifs confondus. */
+  rejected: { reason: RejectReason; at: number; topic: string | null } | null;
 }
+
+/** Pourquoi une livraison d'apparence Shopify a été refusée. */
+export type RejectReason = "signature" | "shop";
 
 export type WebhookCheckStatus = "ok" | "warn" | "down" | "off";
 
@@ -145,7 +150,7 @@ export function ago(ms: number, now: number): string {
 
 /** État des webhooks pour SYSTEM HEALTH. */
 export function webhookCheck(
-  input: { secret: boolean; db: boolean; stats: WebhookStats | null; error: boolean },
+  input: { secret: boolean; db: boolean; stats: WebhookStats | null; error: boolean; legacyToken?: boolean },
   now: number,
 ): { status: WebhookCheckStatus; detail: string } {
   const cadence = "sans eux, les changements Shopify apparaissent sous 10 min (cache du catalogue)";
@@ -158,6 +163,29 @@ export function webhookCheck(
     return { status: "off", detail: `Base interne absente : les webhooks ne sont pas traités ; ${cadence}.` };
   if (input.error || !input.stats) return { status: "down", detail: "Journal des webhooks illisible." };
   const s = input.stats;
+  /* Un refus plus récent que la dernière livraison acceptée : Shopify
+     envoie, la console refuse. C'est une clé ou une boutique à corriger,
+     pas un abonnement manquant. */
+  const r = s.rejected;
+  if (r && now - r.at < 7 * 86_400_000 && (s.lastAt === null || r.at > s.lastAt)) {
+    const when = `dernier refus : ${r.topic ?? "?"} ${ago(r.at, now)}`;
+    if (r.reason === "shop")
+      return {
+        status: "down",
+        detail: `Shopify envoie des webhooks d'une autre boutique que SHOPIFY_STORE_DOMAIN : vérifier cette variable dans Vercel (${when}).`,
+      };
+    return {
+      status: "down",
+      detail:
+        "Shopify envoie bien les webhooks, mais leur signature ne correspond à aucune clé : " +
+        (input.legacyToken
+          ? "la console utilise un jeton fixe (SHOPIFY_ADMIN_ACCESS_TOKEN), donc une appli créée dans l'admin Shopify ; " +
+            "copier la « clé secrète de l'API » de cette appli dans la variable Vercel SHOPIFY_WEBHOOK_SECRET"
+          : "vérifier que SHOPIFY_ADMIN_CLIENT_SECRET dans Vercel est bien le secret actuel de l'appli du Dev Dashboard " +
+            "(ou renseigner SHOPIFY_WEBHOOK_SECRET)") +
+        `, puis redéployer (${when}).`,
+    };
+  }
   if (s.lastAt === null)
     return {
       status: "warn",

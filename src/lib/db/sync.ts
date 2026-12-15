@@ -1,5 +1,5 @@
 import "server-only";
-import type { ChangeScope, WebhookMeta, WebhookStats } from "@/lib/ops/webhooks";
+import type { ChangeScope, RejectReason, WebhookMeta, WebhookStats } from "@/lib/ops/webhooks";
 import type { Sql } from "./client";
 
 /* ══════════════════════════════════════════════════════════════
@@ -65,6 +65,14 @@ export async function finishEvents(
   }
 }
 
+/** Note une livraison refusée (motif, sujet annoncé) ; rien d'autre n'est gardé. */
+export async function recordRejection(sql: Sql, reason: RejectReason, topic: string | null, at: Date): Promise<void> {
+  await sql`
+    insert into webhook_rejections (reason, total, last_at, last_topic) values (${reason}, 1, ${at}, ${topic})
+    on conflict (reason) do update set total = webhook_rejections.total + 1,
+      last_at = greatest(webhook_rejections.last_at, excluded.last_at), last_topic = excluded.last_topic`;
+}
+
 export async function webhookStats(sql: Sql): Promise<WebhookStats> {
   const [row] = await sql<
     {
@@ -86,6 +94,8 @@ export async function webhookStats(sql: Sql): Promise<WebhookStats> {
       (select detail from recent where status = 'failed' order by received_at desc limit 1) as last_failure,
       (select received_at from last) as last_at,
       (select topic from last) as last_topic`;
+  const [rej] = await sql<{ reason: RejectReason; last_at: Date; last_topic: string | null }[]>`
+    select reason, last_at, last_topic from webhook_rejections order by last_at desc limit 1`;
   return {
     day: row.day,
     failed: row.failed,
@@ -93,5 +103,6 @@ export async function webhookStats(sql: Sql): Promise<WebhookStats> {
     lastFailure: row.last_failure,
     lastAt: row.last_at ? row.last_at.getTime() : null,
     lastTopic: row.last_topic,
+    rejected: rej ? { reason: rej.reason, at: rej.last_at.getTime(), topic: rej.last_topic } : null,
   };
 }

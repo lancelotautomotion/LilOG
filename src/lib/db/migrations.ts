@@ -134,4 +134,19 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    version: 5,
+    name: "webhook_rejections",
+    statements: [
+      /* Livraisons Shopify refusées (signature, boutique), par motif :
+         sans cette trace, un webhook refusé ressemble à un webhook
+         jamais envoyé. Ni corps ni en-tête n'est conservé. */
+      `create table if not exists webhook_rejections (
+        reason text primary key check (reason in ('signature', 'shop')),
+        total integer not null default 0 check (total >= 0),
+        last_at timestamptz not null,
+        last_topic text check (last_topic is null or length(last_topic) between 1 and 61)
+      )`,
+    ],
+  },
 ];

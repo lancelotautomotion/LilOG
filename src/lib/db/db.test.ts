@@ -5,7 +5,7 @@ import { createLot, listLots, LotConflictError } from "./lots";
 import { createManualTask, listTasks, setTaskStatus, syncAutoTasks } from "./tasks";
 import type { Issue } from "@/lib/ops/tasks";
 import { MIGRATIONS } from "./migrations";
-import { claimPendingEvents, finishEvents, markChanged, readChangeFloors, recordWebhook, webhookStats } from "./sync";
+import { claimPendingEvents, finishEvents, markChanged, readChangeFloors, recordRejection, recordWebhook, webhookStats } from "./sync";
 
 /* Tests contre un vrai Postgres, lancés seulement si TEST_DATABASE_URL
    désigne une base de test jetable (elle est vidée au début). */
@@ -186,5 +186,17 @@ describe.skipIf(!url)("base interne (Postgres réel)", () => {
     });
     const [row] = await sql`select status, processed_at from webhook_events where event_id = 'e3'`;
     expect(row).toMatchObject({ status: "ignored", processed_at: null });
+
+    /* Refus : compté par motif, le plus récent remonte. */
+    expect((await webhookStats(sql)).rejected).toBeNull();
+    await recordRejection(sql, "signature", "products/update", new Date("2026-12-08T10:01:00Z"));
+    await recordRejection(sql, "signature", null, new Date("2026-12-08T10:02:00Z"));
+    const [rej] = await sql`select total, last_topic from webhook_rejections where reason = 'signature'`;
+    expect(rej).toMatchObject({ total: 2, last_topic: null });
+    expect((await webhookStats(sql)).rejected).toEqual({
+      reason: "signature",
+      at: Date.parse("2026-12-08T10:02:00Z"),
+      topic: null,
+    });
   });
 });

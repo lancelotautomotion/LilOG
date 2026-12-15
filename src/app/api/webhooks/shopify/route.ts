@@ -21,9 +21,10 @@
 import { after } from "next/server";
 import { processPendingEvents } from "@/lib/admin/webhook-sync";
 import { db, dbConfigured } from "@/lib/db/client";
-import { markChanged, recordWebhook } from "@/lib/db/sync";
+import { markChanged, recordRejection, recordWebhook } from "@/lib/db/sync";
 import {
   MAX_WEBHOOK_BYTES,
+  type RejectReason,
   resourceIdOf,
   scopesOf,
   shopMatches,
@@ -37,6 +38,31 @@ export const maxDuration = 60;
 
 const reply = (status: number) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 
+/* Un refus est noté pour SYSTEM HEALTH (sinon il ressemble à un webhook
+   jamais envoyé), au plus une fois toutes les 5 s par motif et par
+   instance : une rafale de requêtes forgées ne martèle pas la base.
+   Seuls le motif et le sujet annoncé sont gardés. */
+const lastNoted = new Map<RejectReason, number>();
+async function reject(reason: RejectReason, request: Request): Promise<Response> {
+  const topic = request.headers.get("x-shopify-topic");
+  console.warn(`[webhooks/shopify] livraison refusée : ${reason}`);
+  const now = Date.now();
+  if (dbConfigured() && topic && now - (lastNoted.get(reason) ?? 0) > 5_000) {
+    lastNoted.set(reason, now);
+    try {
+      await recordRejection(
+        await db(),
+        reason,
+        /^[a-z_]{1,30}\/[a-z_]{1,30}$/.test(topic) ? topic : null,
+        new Date(now),
+      );
+    } catch {
+      /* La trace est un confort : le refus tient sans elle. */
+    }
+  }
+  return reply(401);
+}
+
 export async function POST(request: Request) {
   const secrets = webhookSecrets();
   if (secrets.length === 0) return reply(401);
@@ -44,11 +70,12 @@ export async function POST(request: Request) {
   if (Number(request.headers.get("content-length") ?? 0) > MAX_WEBHOOK_BYTES) return reply(413);
   const body = new Uint8Array(await request.arrayBuffer());
   if (body.byteLength > MAX_WEBHOOK_BYTES) return reply(413);
-  if (!verifyShopifyHmac(body, request.headers.get("x-shopify-hmac-sha256"), secrets)) return reply(401);
+  if (!verifyShopifyHmac(body, request.headers.get("x-shopify-hmac-sha256"), secrets))
+    return reject("signature", request);
 
   const meta = webhookMeta((name) => request.headers.get(name));
   if (!meta) return reply(400);
-  if (!shopMatches(meta.shop, process.env.SHOPIFY_STORE_DOMAIN)) return reply(401);
+  if (!shopMatches(meta.shop, process.env.SHOPIFY_STORE_DOMAIN)) return reject("shop", request);
 
   /* Sans base, rien à journaliser ni à aligner : accusé de réception,
      pour que Shopify ne réessaie pas en vain. */

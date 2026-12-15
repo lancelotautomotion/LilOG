@@ -757,6 +757,7 @@ export async function buildDashboard(
           db: dbOn,
           stats: hooksR?.ok ? hooksR.value : null,
           error: hooksR ? !hooksR.ok : false,
+          legacyToken: Boolean(process.env.SHOPIFY_ADMIN_ACCESS_TOKEN),
         },
         now,
       ),
