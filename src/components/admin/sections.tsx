@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { WebhookConnect } from "@/components/admin/webhook-connect";
 import { LCD, MONO } from "@/components/y2k/kit";
 import {
   BAD,
@@ -857,6 +858,7 @@ export function HealthSection({ health, loading, currency }: { health: Health | 
                     </span>
                   </p>
                   <p className="text-[0.8125rem] leading-snug text-[#6b6785]">{c.detail}</p>
+                  {c.key === "webhooks" && (c.status === "warn" || c.status === "off") && <WebhookConnect />}
                 </div>
               </li>
             ))}
