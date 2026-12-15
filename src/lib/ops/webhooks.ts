@@ -130,7 +130,7 @@ export interface WebhookStats {
   lastAt: number | null;
   lastTopic: string | null;
   /** Dernière livraison refusée, tous motifs confondus. */
-  rejected: { reason: RejectReason; at: number; topic: string | null } | null;
+  rejected: { reason: RejectReason; at: number; topic: string | null; detail?: string | null } | null;
 }
 
 /** Pourquoi une livraison d'apparence Shopify a été refusée. */
@@ -172,7 +172,10 @@ export function webhookCheck(
     if (r.reason === "shop")
       return {
         status: "down",
-        detail: `Shopify envoie des webhooks d'une autre boutique que SHOPIFY_STORE_DOMAIN : vérifier cette variable dans Vercel (${when}).`,
+        detail:
+          `Webhooks bien signés, mais le domaine de boutique annoncé ne correspond pas` +
+          (r.detail ? ` (${r.detail})` : "") +
+          ` (${when}).`,
       };
     return {
       status: "down",

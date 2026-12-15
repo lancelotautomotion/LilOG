@@ -44,7 +44,7 @@ const reply = (status: number) => new Response(null, { status, headers: { "Cache
    instance : une rafale de requêtes forgées ne martèle pas la base.
    Seuls le motif et le sujet annoncé sont gardés. */
 const lastNoted = new Map<RejectReason, number>();
-async function reject(reason: RejectReason, request: Request): Promise<Response> {
+async function reject(reason: RejectReason, request: Request, detail: string | null = null): Promise<Response> {
   const topic = request.headers.get("x-shopify-topic");
   console.warn(`[webhooks/shopify] livraison refusée : ${reason}`);
   const now = Date.now();
@@ -56,6 +56,7 @@ async function reject(reason: RejectReason, request: Request): Promise<Response>
         reason,
         /^[a-z_]{1,30}\/[a-z_]{1,30}$/.test(topic) ? topic : null,
         new Date(now),
+        detail,
       );
     } catch {
       /* La trace est un confort : le refus tient sans elle. */
@@ -78,11 +79,17 @@ export async function POST(request: Request) {
   if (!meta) return reply(400);
   /* SHOPIFY_STORE_DOMAIN peut être l'ancien domaine myshopify d'une
      boutique renommée : on compare alors au domaine actuel, lu dans Shopify. */
-  if (
-    !shopMatches(meta.shop, process.env.SHOPIFY_STORE_DOMAIN) &&
-    !(meta.shop !== null && meta.shop === (await ownShopDomain()))
-  )
-    return reject("shop", request);
+  if (!shopMatches(meta.shop, process.env.SHOPIFY_STORE_DOMAIN)) {
+    const own = await ownShopDomain();
+    if (meta.shop === null || meta.shop !== own) {
+      const configured = (process.env.SHOPIFY_STORE_DOMAIN ?? "").trim().toLowerCase().slice(0, 60);
+      return reject(
+        "shop",
+        request,
+        `reçu : ${meta.shop ?? "aucun"} · Vercel : ${configured} · Shopify : ${own ?? "illisible"}`,
+      );
+    }
+  }
 
   /* Sans base, rien à journaliser ni à aligner : accusé de réception,
      pour que Shopify ne réessaie pas en vain. */

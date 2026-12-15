@@ -170,7 +170,7 @@ describe("webhookCheck", () => {
       },
       now,
     );
-    expect(shop.detail).toContain("SHOPIFY_STORE_DOMAIN");
+    expect(shop.detail).toContain("domaine de boutique");
     /* Une livraison acceptée depuis efface l'alerte ; un vieux refus aussi. */
     expect(webhookCheck({ secret: true, db: true, stats: stats({ rejected }), error: false }, now).status).toBe("down");
     expect(

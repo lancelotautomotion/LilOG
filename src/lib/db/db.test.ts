@@ -197,6 +197,9 @@ describe.skipIf(!url)("base interne (Postgres réel)", () => {
       reason: "signature",
       at: Date.parse("2026-12-08T10:02:00Z"),
       topic: null,
+      detail: null,
     });
+    await recordRejection(sql, "shop", "orders/create", new Date("2026-12-08T10:03:00Z"), "reçu : a.myshopify.com");
+    expect((await webhookStats(sql)).rejected).toMatchObject({ reason: "shop", detail: "reçu : a.myshopify.com" });
   });
 });

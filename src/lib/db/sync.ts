@@ -66,11 +66,20 @@ export async function finishEvents(
 }
 
 /** Note une livraison refusée (motif, sujet annoncé) ; rien d'autre n'est gardé. */
-export async function recordRejection(sql: Sql, reason: RejectReason, topic: string | null, at: Date): Promise<void> {
+export async function recordRejection(
+  sql: Sql,
+  reason: RejectReason,
+  topic: string | null,
+  at: Date,
+  detail: string | null = null,
+): Promise<void> {
+  const d = detail ? detail.slice(0, 200) : null;
   await sql`
-    insert into webhook_rejections (reason, total, last_at, last_topic) values (${reason}, 1, ${at}, ${topic})
+    insert into webhook_rejections (reason, total, last_at, last_topic, detail)
+    values (${reason}, 1, ${at}, ${topic}, ${d})
     on conflict (reason) do update set total = webhook_rejections.total + 1,
-      last_at = greatest(webhook_rejections.last_at, excluded.last_at), last_topic = excluded.last_topic`;
+      last_at = greatest(webhook_rejections.last_at, excluded.last_at), last_topic = excluded.last_topic,
+      detail = excluded.detail`;
 }
 
 export async function webhookStats(sql: Sql): Promise<WebhookStats> {
@@ -94,8 +103,8 @@ export async function webhookStats(sql: Sql): Promise<WebhookStats> {
       (select detail from recent where status = 'failed' order by received_at desc limit 1) as last_failure,
       (select received_at from last) as last_at,
       (select topic from last) as last_topic`;
-  const [rej] = await sql<{ reason: RejectReason; last_at: Date; last_topic: string | null }[]>`
-    select reason, last_at, last_topic from webhook_rejections order by last_at desc limit 1`;
+  const [rej] = await sql<{ reason: RejectReason; last_at: Date; last_topic: string | null; detail: string | null }[]>`
+    select reason, last_at, last_topic, detail from webhook_rejections order by last_at desc limit 1`;
   return {
     day: row.day,
     failed: row.failed,
@@ -103,6 +112,8 @@ export async function webhookStats(sql: Sql): Promise<WebhookStats> {
     lastFailure: row.last_failure,
     lastAt: row.last_at ? row.last_at.getTime() : null,
     lastTopic: row.last_topic,
-    rejected: rej ? { reason: rej.reason, at: rej.last_at.getTime(), topic: rej.last_topic } : null,
+    rejected: rej
+      ? { reason: rej.reason, at: rej.last_at.getTime(), topic: rej.last_topic, detail: rej.detail }
+      : null,
   };
 }

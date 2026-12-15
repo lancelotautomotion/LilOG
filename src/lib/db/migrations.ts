@@ -149,4 +149,14 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    version: 6,
+    name: "webhook_rejections_detail",
+    statements: [
+      /* Domaines myshopify reçu et attendu d'un refus « boutique » :
+         ni secret ni donnée cliente, et sans eux le refus est opaque. */
+      `alter table webhook_rejections add column if not exists detail text
+        check (detail is null or length(detail) <= 200)`,
+    ],
+  },
 ];
